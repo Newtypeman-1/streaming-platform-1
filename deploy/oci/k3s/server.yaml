@@ -13,6 +13,8 @@ spec:
     metadata:
       labels: { app: nadri-server }
     spec:
+      # 종료 신호를 받은 뒤 처리 중인 요청을 마칠 시간
+      terminationGracePeriodSeconds: 30
       # 노드 디렉터리는 root 소유로 만들어지므로 서버 컨테이너 사용자(uid 10001)가 쓸 수 있게 넘겨준다
       initContainers:
         - name: videos-owner
@@ -50,6 +52,10 @@ spec:
             httpGet: { path: /api/health, port: 8000 }
             periodSeconds: 3
             failureThreshold: 2
+          lifecycle:
+            # Service 가 이 Pod 을 목록에서 빼기 전에 들어오는 요청도 받도록 잠시 기다린 뒤 종료 신호를 받는다
+            preStop:
+              sleep: { seconds: 5 }
           volumeMounts:
             - name: videos
               mountPath: /data/videos

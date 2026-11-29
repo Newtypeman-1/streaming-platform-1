@@ -49,9 +49,17 @@ video_before=$(as viewer "$BASE/api/broadcasts/$recorded/video" | shasum | cut -
 certificate_before=$(certificate)
 echo "[$BASE] 방송 $recorded(녹화)·$live(라이브 종료), 후원 주문 $order"
 
-# 2. 교체: 서버 Pod 모두 다시 띄우기, DB·Caddy Pod 지우기
+# 2. 서버 Pod 을 모두 다시 띄운다(배포와 같은 순차 교체). 그동안 방송 목록을 계속 요청해 실패한 응답을 센다.
 before=$(server_pods)
+while :; do "${CURL[@]}" -o /dev/null -w '%{http_code}\n' "$BASE/api/broadcasts"; sleep 0.1; done > "$WORK/codes" &
+requests=$!
 kubectl rollout restart deployment/nadri-server >/dev/null
+kubectl rollout status deployment/nadri-server --timeout=300s >/dev/null
+sleep 5
+kill "$requests"; wait "$requests" 2>/dev/null
+check "서버 Pod 교체 중 실패한 요청($(grep -c . "$WORK/codes")번 중)" 0 "$(grep -vc '^200$' "$WORK/codes")"
+
+# 3. DB·Caddy Pod 지우기(이 동안은 서비스가 잠시 멈춘다)
 kubectl delete pod -l 'app in (postgres, caddy)' --wait=true >/dev/null
 kubectl rollout status deployment/postgres --timeout=300s >/dev/null
 kubectl rollout status deployment/caddy --timeout=300s >/dev/null
@@ -59,7 +67,7 @@ kubectl rollout status deployment/nadri-server --timeout=300s >/dev/null
 until [ "$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 200 ]; do sleep 2; done
 check "서버 Pod 이 모두 바뀜" 0 "$(comm -12 <(echo "$before") <(server_pods) | grep -c .)"
 
-# 3. 같은 주소로 다시 읽기
+# 4. 같은 주소로 다시 읽기
 check "로그인 세션(/api/auth/me)" "$owner" "$(as owner "$BASE/api/auth/me" | jq -r .username)"
 check "녹화 방송 상태" recorded "$(as viewer "$BASE/api/broadcasts/$recorded" | jq -r .status)"
 check "라이브 방송 상태" ended "$(as viewer "$BASE/api/broadcasts/$live" | jq -r .status)"
