@@ -5,3 +5,8 @@ write-kubeconfig-mode: "0644"
 # - Gateway API CRD 는 쓰지 않는다.
 # - Metrics Server 는 그대로 둔다(HPA 가 CPU 지표를 읽는다).
 disable: [traefik, servicelb, local-storage, gateway-api-crd]
+# 노드의 할당 가능 자원에서 K3s 자신(API 서버·kubelet·containerd)과 OS 몫을 미리 뺀다.
+# 메모리 1GB VM 에서 잰 값: 대기 중 k3s 서버 CPU 약 150m·메모리 140~300MB. 산정 근거는 README 7단계.
+kubelet-arg:
+  - kube-reserved=cpu=200m,memory=400Mi
+  - system-reserved=cpu=100m,memory=200Mi

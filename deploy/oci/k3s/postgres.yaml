@@ -23,6 +23,9 @@ spec:
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: nadri-env, key: POSTGRES_PASSWORD } } }
           ports:
             - containerPort: 5432
+          # 노드 자원 산정에 넣는 몫(README 7단계)
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
           readinessProbe:
             exec: { command: [sh, -c, 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'] }
             periodSeconds: 5

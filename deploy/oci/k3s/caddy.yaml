@@ -25,6 +25,9 @@ spec:
             - { containerPort: 80, hostPort: 80, name: http }
             - { containerPort: 443, hostPort: 443, name: https }
             - { containerPort: 443, hostPort: 443, protocol: UDP, name: http3 }
+          # 노드 자원 산정에 넣는 몫(README 7단계)
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
           volumeMounts:
             - { name: config, mountPath: /etc/caddy/Caddyfile, subPath: Caddyfile }
             - { name: site, mountPath: /srv/site, readOnly: true }

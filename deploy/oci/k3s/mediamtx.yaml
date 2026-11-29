@@ -26,6 +26,9 @@ spec:
             - { containerPort: 9997, name: api }
             - { containerPort: 8189, hostPort: 8189, protocol: UDP, name: ice-udp }
             - { containerPort: 8189, hostPort: 8189, protocol: TCP, name: ice-tcp }
+          # 노드 자원 산정에 넣는 몫(README 7단계)
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
           volumeMounts:
             - { name: config, mountPath: /mediamtx.yml, subPath: mediamtx.yml }
       volumes:
