@@ -480,3 +480,9 @@
 - 작업: K3s 설정에서 K3s 자신(`kube-reserved` CPU 200m·메모리 400Mi)과 OS(`system-reserved` CPU 100m·메모리 200Mi) 몫을 할당 가능 자원에서 뺌. PostgreSQL(100m·128Mi)·MediaMTX(50m·64Mi)·Caddy(50m·64Mi)에 요청량을 지정. `verify.sh` 가 할당 가능 자원에서 서버 외 Pod 의 요청량을 빼고도 서버 Pod 을 최대 수까지 띄울 수 있는지 계산해 점검
 - 이유: 서버 외 구성요소에는 요청량이 없고 K3s·OS 몫도 빼지 않아, 최대 Pod 수를 정할 근거가 없고 노드가 실제로 감당할 수 있는지도 확인할 수 없었음
 - 결과: 로컬 K3s 에서 할당 가능 CPU 가 10 → 9700m 으로 줄고, 최대 4개까지 늘어도 할당 가능량 안에 들어감(최대 수를 1000 으로 바꾸면 점검이 넘침으로 실패). `verify.sh` 11개 항목 통과
+
+### 007-14 docs: README 7단계 K3s 구성·최대 Pod 수 산정·로컬 확인 결과
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-14)
+- 작업: README 에 7단계 구현 범위, 구성도, 상태를 두는 곳, 최대 Pod 수 산정 근거(A1.Flex 2 OCPU·12GB 기준), 단일 VM 장애의 영향, 로컬 연습 클러스터 재현 절차, 부하 조건과 전·중·후 결과를 추가하고, 메모리 1GB VM 에서 K3s 가 유지되지 않아 OCI VM 적용을 VM 교체 뒤로 미룬 사정을 적음
+- 이유: 다른 사람이 같은 순서로 재현하고, 최대 Pod 수를 왜 4개로 정했는지와 VM 한 대 구성의 한계를 알 수 있게 하기 위함
+- 결과: 문서만 변경. 로컬 K3s 에서 `verify.sh` 11개·`replace-check.sh` 10개·`live-check.sh` 3개 항목 통과, 부하 중 Pod 2 → 4개, 부하 종료 5분 44초 뒤 2개. 서버 테스트 141개 통과

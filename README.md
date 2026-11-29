@@ -12,6 +12,7 @@
 | 결제 | 토스페이먼츠 주문서형 결제(SDK v2)·결제 API (테스트 키) |
 | 배포(로컬) | Docker 이미지, kind(Kubernetes), HPA + metrics-server |
 | 배포(클라우드) | OCI Always Free VM(Ubuntu, arm64), Docker Compose, Caddy(HTTPS, Let's Encrypt) |
+| 배포(K3s) | 단일 노드 K3s v1.37.2, HPA(autoscaling/v2) + Metrics Server, kustomize — 로컬 연습 클러스터에서 확인, OCI VM 적용 전 |
 | 데스크톱 | Dioxus 0.7 desktop (WebView), dx bundle(dmg·NSIS), GitHub Actions |
 | 부하 | k6 (Docker) |
 | 테스트 | cargo test, Testcontainers(PostgreSQL) |
@@ -27,7 +28,9 @@
 ├── Caddyfile           휴대폰용 HTTPS 프록시 설정
 ├── Dockerfile          API 서버 컨테이너 이미지
 ├── deploy/             로컬 Kubernetes 클러스터(kind)·HPA 설정, 부하·확인 스크립트
-│   └── oci/            OCI VM 배포(compose·Caddy·VM 준비·배포 스크립트), 다운로드 페이지
+│   └── oci/            OCI VM 배포(compose·Caddy·VM 준비·배포 스크립트), 다운로드 페이지,
+│       │               K3s 설정·로컬 연습 클러스터·점검·부하 스크립트
+│       └── k3s/        K3s 매니페스트(서버 Deployment·Service·HPA, PostgreSQL, MediaMTX, Caddy)
 ├── .github/workflows/  데스크톱 설치 파일 빌드·Release
 ├── .env.example        환경변수 예시
 └── storage/videos/     업로드된 영상 저장 위치 (git 제외, 실행 시 자동 생성)
@@ -458,6 +461,154 @@ cargo test -p desktop
 ```
 
 접속할 서버는 실행할 때의 `NADRI_SERVER_URL` → 빌드할 때의 `NADRI_SERVER_URL` → `https://nadri.me` 순으로 정합니다. 설치 파일은 `desktop/`에서 `dx bundle --platform desktop --release`로 이 컴퓨터용을 만들 수 있습니다(`target/dx/nadri/bundle/`).
+
+## 7단계: OCI VM 의 단일 노드 K3s 와 자동 확장
+
+5단계의 자동 확장(HPA)을 6단계의 OCI 배포에 옮깁니다. VM 한 대에 단일 노드 K3s를 두고 서비스 전체(PostgreSQL · MediaMTX · API 서버 · Caddy)를 띄우며, 부하에 따라 API 서버 Pod 수를 자동으로 늘리고 줄입니다. 공개 도메인(`https://nadri.me`)과 Windows·macOS 클라이언트는 같은 주소를 그대로 씁니다.
+
+**진행 상황:** 매니페스트·배포·점검 도구를 만들고, VM 과 같은 K3s(v1.37.2, 같은 설정 파일)를 이 컴퓨터의 Docker 컨테이너로 띄운 **로컬 연습 클러스터**에서 모든 점검을 통과했습니다. OCI VM 적용은 VM 을 바꾼 뒤 합니다. 지금 VM(`VM.Standard.E2.1.Micro`, 1/8 OCPU·메모리 1GB)에 K3s 를 설치해 보니 K3s 하나만으로 메모리가 부족해 스왑을 계속 읽고 쓰고(초당 약 5MB), 기본 보장 CPU 를 넘어 CPU 시간의 35~75% 를 빼앗기면서 K3s 내부 저장소 쓰기가 실패해(`Transaction commit failed`) K3s 가 반복해서 종료됐습니다. 그래서 서비스는 6단계 구성(Docker Compose)으로 되돌려 두었고, A1.Flex(arm64)를 확보하면 그 VM 에 적용합니다. 그때까지 공개 주소는 6단계 구성으로 운영됩니다.
+
+### 구현 범위
+
+- **단일 노드 K3s 설정**(`deploy/oci/k3s-config.yaml`): 내장 Traefik·ServiceLB·local-path 저장소·Gateway API CRD 는 끄고, Metrics Server 는 남겨 HPA 가 CPU 지표를 읽습니다. K3s 자신과 OS 가 쓸 CPU·메모리는 노드의 할당 가능 자원에서 미리 뺍니다(`kube-reserved`, `system-reserved`).
+- **매니페스트**(`deploy/oci/k3s/`, `deploy/oci/kustomization.yaml`): API 서버 Deployment·Service·HPA, PostgreSQL, MediaMTX, Caddy. `Caddyfile`·`mediamtx.yml`은 ConfigMap, 배포 디렉터리의 `.env`는 Secret 으로 만들고, 내용이 바뀌면 이름의 해시가 바뀌어 그것을 쓰는 Pod 만 다시 뜹니다. 비밀 값은 저장소에 없습니다.
+- **요청 분산**: `server` Service 가 readinessProbe(`GET /api/health`, DB 연결 확인)를 통과한 Pod 으로만 요청을 보냅니다. Service 는 연결 단위로 Pod 을 고르므로 Caddy 가 서버로 가는 연결을 재사용하지 않게 했습니다(`keepalive off`). 그래야 요청이 모든 Pod 으로 나뉘고 새로 뜬 Pod 도 바로 요청을 받습니다.
+- **공개 도메인 연결**: 기존 HTTPS 프록시인 Caddy 를 K3s Pod 으로 띄우고 노드의 80·443 포트(hostPort)로 받습니다. 6단계와 같은 `Caddyfile`·인증서(Let's Encrypt)를 쓰며, Service 이름도 compose 때와 같습니다(`server`, `postgres`, `mediamtx`).
+- **자동 확장**: `autoscaling/v2` HPA 가 서버 Deployment 를 **최소 2 · 최대 4개**, CPU 목표 사용률 **50%**(컨테이너 CPU 요청량 100m 대비)로 조절합니다. 늘릴 때는 바로, 줄일 때는 기본 축소 안정화 시간(5분) 동안 계속 낮을 때 줄입니다. Deployment 에는 `replicas`를 적지 않아 배포해도 HPA 가 늘려 둔 수가 유지됩니다.
+- **교체 중 요청 보호**: 서버 Pod 은 종료 신호를 받기 전에 5초 기다리고(preStop, Service 목록에서 빠지는 동안 들어오는 요청도 받음), 처리 중인 요청을 마칠 시간으로 30초를 둡니다.
+- **상태 유지**: 아래 "상태를 두는 곳"처럼 모든 상태를 Pod 밖에 둡니다. 서버·DB·Caddy Pod 이 바뀌어도 데이터와 인증서가 남습니다.
+- **라이브 중계**: MediaMTX 의 신호·제어(8889·9997)는 Service 로 서버만 쓰고, 영상(8189 UDP·TCP)은 노드의 hostPort 로 송출자·시청자와 직접 주고받습니다.
+- **로컬 연습 클러스터**(`deploy/oci/local.sh`): VM 과 같은 K3s 를 Docker 컨테이너 하나로 띄우고, 노드의 `/var/lib/nadri`·`/opt/nadri/site` 경로까지 VM 과 같게 맞춰 배포합니다. 주소는 `https://nadri.localhost:8443`(Caddy 내부 인증서)입니다.
+- **점검·부하 도구**:
+  - `verify.sh`: 노드 수, 공개 주소의 상태 확인·웹 앱·다운로드 페이지, readinessProbe, 요청 분산, HPA 설정·CPU 지표, replicas, 할당 가능 자원 산정
+  - `replace-check.sh`: Pod 교체 전후의 로그인 세션·방송 상태·목록·댓글·영상·후원 주문·인증서, 서버 Pod 교체 중 실패한 요청
+  - `live-check.sh`: 공개 주소로 WHIP 송출(ffmpeg) 유지와 송출 중단 후 자동 종료
+  - `load.sh`(k6 부하), `scale-check.sh`(부하 전·중·후 HPA 사용률·Pod 수 기록과 확장·축소 판정)
+
+**이번 단계에서 하지 않는 것:** OCI VM 적용(위 진행 상황), 노드 여러 대·VM 다중화, PostgreSQL·MediaMTX·Caddy 자체의 다중화와 자동 확장, DB 자동 백업, Ingress(Traefik)로의 이전, 요청 수 기반 스케일링
+
+### 구성
+
+```
+사용자 브라우저 · 데스크톱 앱                                k6 부하 (load.sh)
+   │ https://<도메인> (443)          │ WebRTC 영상 (8189)          │
+   ▼                                 ▼                             ▼
+┌──────────────────────── OCI VM 1대 = K3s 노드 1개 ────────────────────────┐
+│ Pod caddy (hostPort 80·443) ─ 인증서 /var/lib/nadri/caddy                 │
+│   ├─ /api/*          → Service server ─┬─ Pod nadri-server  ┐             │
+│   │                    (준비된 Pod 만)  ├─ Pod nadri-server  ├ HPA 2~4개   │
+│   │                                    └─ …                 ┘ CPU 50%     │
+│   └─ 웹 앱·다운로드  → /opt/nadri/site                                       │
+│ Pod postgres ─ /var/lib/nadri/postgres                                     │
+│ Pod mediamtx (hostPort 8189) ── 신호·제어는 Service mediamtx(8889·9997)      │
+│ nadri-server 의 업로드 영상 ─ /var/lib/nadri/videos (모든 서버 Pod 이 공유)    │
+│ K3s(API 서버·kubelet·containerd·Metrics Server·CoreDNS)                    │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+### 상태를 두는 곳
+
+| 상태 | 저장 위치 | Pod 이 바뀌면 |
+| --- | --- | --- |
+| 로그인 세션 | PostgreSQL `session` | 유지(서명 키가 아니라 DB 에 둔 세션이라 어느 Pod 이 받아도 같음) |
+| 방송·라이브 상태·송출 키 | PostgreSQL `broadcast` | 유지 |
+| 댓글 | PostgreSQL `comment` | 유지 |
+| 후원 주문·결제 상태 | PostgreSQL `donation` | 유지 |
+| PostgreSQL 데이터 | 노드의 `/var/lib/nadri/postgres` (hostPath, Recreate 로 한 Pod 만 엶) | 유지 |
+| 업로드 영상 | 노드의 `/var/lib/nadri/videos` (모든 서버 Pod 이 같은 디렉터리) | 유지 |
+| HTTPS 인증서 | 노드의 `/var/lib/nadri/caddy` | 유지(다시 발급받지 않음) |
+| 웹 앱·다운로드 페이지 | 노드의 `/opt/nadri/site` (배포할 때 올림) | 유지 |
+| 진행 중인 라이브 영상 | MediaMTX 메모리 | MediaMTX Pod 이 바뀌면 송출이 끊기고, 송출자가 다시 연결해야 함 |
+
+### 최대 Pod 수 산정
+
+서버 Pod 은 노드의 **할당 가능 자원**(전체 − K3s·OS 몫)에서 **서버 외 Pod 의 요청량**을 뺀 범위 안에서만 늘릴 수 있습니다.
+
+| 항목 | CPU | 메모리 | 근거 |
+| --- | --- | --- | --- |
+| K3s 몫 (`kube-reserved`) | 200m | 400Mi | 1GB VM 에서 잰 대기 중 k3s 서버 CPU 약 150m, 메모리 140~300MB |
+| OS 몫 (`system-reserved`) | 100m | 200Mi | sshd·journald·네트워크 등 |
+| CoreDNS · Metrics Server (K3s 기본) | 100m + 100m | 70Mi + 70Mi | K3s 기본 요청량 |
+| PostgreSQL | 100m | 128Mi | 대기 중 약 33Mi |
+| MediaMTX · Caddy | 50m + 50m | 64Mi + 64Mi | 대기 중 각각 20Mi 안팎 |
+| **서버 Pod 1개** | **요청 100m · 제한 500m** | **요청 64Mi · 제한 256Mi** | 대기 중 1m·3Mi, 로컬 부하 중 Pod 당 약 350~500m |
+
+적용할 VM 은 6단계에서 우선 후보로 정한 `VM.Standard.A1.Flex` **2 OCPU(2코어) · 메모리 12GB** 기준입니다.
+
+- 할당 가능 CPU = 2000m − 300m = **1700m**, 서버 외 요청량 400m 를 빼면 **1300m** 가 남습니다. 요청량(100m)으로만 보면 13개까지 들어갑니다.
+- 메모리는 12GB 에서 K3s·OS 몫과 서버 외 요청량(약 1GB)을 빼도 10GB 넘게 남아 제약이 되지 않습니다.
+- 서버 Pod 은 부하가 걸리면 제한(500m)까지 씁니다. 4개가 모두 제한까지 쓰면 2000m 로 VM 의 코어 2개를 다 씁니다. 그 이상 늘려도 같은 코어를 나눠 쓸 뿐 처리량은 늘지 않고 메모리와 DB 연결만 늘어나므로 **최대 4개**로 정했습니다.
+- 최대 4개일 때 요청량 합은 400m 로 남은 1300m 안에 들어가, 배포 중 잠시 하나 더 뜨는 Pod(순차 교체)과 다른 구성요소의 순간 사용량도 받을 여유가 있습니다.
+- `verify.sh`가 실제 노드의 할당 가능 자원으로 이 계산을 다시 해서, 최대 수까지 들어가지 않으면 실패로 알려 줍니다. 다른 Shape 로 만들면 같은 식으로 다시 정합니다.
+
+### 단일 VM 장애의 영향
+
+- K3s 노드가 VM 한 대뿐이라, **VM 이 멈추면 웹·API·라이브·DB 가 모두 멈춥니다.** HPA 는 같은 VM 안에서 Pod 수만 바꾸므로 VM 장애에는 도움이 되지 않고, VM 의 CPU 를 넘는 부하도 받을 수 없습니다.
+- K3s 는 죽은 Pod 을 다시 띄우지만, VM(노드) 자체는 OCI 가 다시 시작하거나 사람이 복구해야 합니다. VM 이 다시 켜지면 K3s(systemd 서비스)와 Pod 이 자동으로 다시 뜹니다.
+- 데이터는 VM 의 부트 볼륨(`/var/lib/nadri`)에 있어 VM 재시작·Pod 교체에는 남지만, **부트 볼륨을 잃으면 함께 사라집니다.** 백업(`pg_dump`, 영상 디렉터리 복사)은 아직 수동입니다.
+- 진행 중인 라이브는 VM·MediaMTX 가 재시작되면 끊기고, 서버가 끊긴 라이브를 자동으로 종료합니다. 송출자는 새로 방송을 시작해야 합니다.
+- K3s 제어 평면도 같은 VM 에서 돌아 자원을 씁니다. 메모리 1GB VM 에서는 K3s 가 유지되지 않았습니다(위 진행 상황).
+
+### 로컬 연습 클러스터 (재현)
+
+준비물: Docker, kubectl, jq, ffmpeg(whip 지원, 라이브 확인용), dx(웹 빌드가 없을 때)
+
+1. 띄우기(K3s 컨테이너 생성 → 서버 이미지 빌드·적재 → 웹 빌드·다운로드 페이지 → 적용):
+   ```bash
+   deploy/oci/local.sh
+   ```
+2. 접속 정보:
+   ```bash
+   export KUBECONFIG=$PWD/target/oci-local/kubeconfig CA_FILE=$PWD/target/oci-local/caddy-root.crt
+   ```
+3. 점검:
+   ```bash
+   deploy/oci/verify.sh https://nadri.localhost:8443
+   ```
+   ```bash
+   deploy/oci/replace-check.sh https://nadri.localhost:8443
+   ```
+   ```bash
+   deploy/oci/live-check.sh https://nadri.localhost:8443
+   ```
+4. 부하를 걸고 확장·축소 관찰(가상 사용자 30명·4분, 끝난 뒤 5분 넘게 축소를 기다림):
+   ```bash
+   deploy/oci/scale-check.sh https://nadri.localhost:8443
+   ```
+   다른 터미널에서 직접 볼 때:
+   ```bash
+   kubectl get hpa -w
+   ```
+   ```bash
+   kubectl get pods -w
+   ```
+5. 지우기:
+   ```bash
+   deploy/oci/local.sh down
+   ```
+
+### 확인 결과 (로컬 연습 클러스터)
+
+환경: macOS(arm64) Docker Desktop, K3s v1.37.2 컨테이너 1개(노드 1대), 서버 이미지 arm64
+
+- `kubectl get nodes`: 노드 1대(작업 전후 같음)
+- `verify.sh` 11개 항목 통과: 노드 1대, HTTPS 상태 확인·웹 앱·다운로드 페이지 200, readinessProbe, HTTPS 요청 40번이 준비된 서버 Pod 2개에 모두 나뉨, HPA `Deployment/nadri-server 2~4 cpu 50%`, HPA 가 CPU 사용률을 읽음, replicas 없음, 할당 가능 CPU 10 → 9700m, 최대 4개까지 들어감
+- `kubectl top pods`: 대기 중 서버 Pod 각각 CPU 1m·메모리 3Mi, PostgreSQL 12m·33Mi, Caddy 1m·18Mi
+- `replace-check.sh` 10개 항목 통과: 서버 Pod 순차 교체 중 방송 목록 요청 약 70번이 모두 200, 서버 Pod 을 모두 바꾸고 DB·Caddy Pod 을 지운 뒤에도 같은 HTTPS 주소에서 로그인 세션·녹화 방송(recorded)·종료한 라이브(ended)·방송 목록·댓글·업로드 영상(같은 해시)·후원 주문·인증서(같은 지문)가 그대로
+- `live-check.sh` 3개 항목 통과: ffmpeg WHIP 송출 40초 유지·방송 live, 송출을 멈추면 자동으로 ended
+- 부하(`scale-check.sh`): 가상 사용자 30명이 쉬지 않고 방송 목록 → 상세·댓글을 4분 동안 반복. 요청 807,663번(초당 약 3,365번), 실패 0, 응답 p95 16.6ms
+
+| 시각 | 단계 | HPA CPU(목표 50%) | Pod 수 |
+| --- | --- | --- | --- |
+| 23:01:04 | 부하 전 | 1% | 2 |
+| 23:01:25 | 부하 중 | 31% | 2 |
+| 23:01:36 | 부하 중 | 214% | 4 (최대) |
+| 23:01:46 ~ 23:05:06 | 부하 중 | 347% ~ 495% | 4 |
+| 23:05:48 | 부하 끝 (23:05:06) 직후 | 67% | 4 |
+| 23:06:08 ~ 23:10:39 | 부하 후 | 1% | 4 (축소 안정화 5분 대기) |
+| 23:10:50 | 부하 후 | 2% | 2 (나머지 2개 Terminating) |
+
+부하가 끝나고 1분 안에 사용률이 1% 로 떨어졌고, 기본 축소 안정화 시간(5분)이 지난 뒤 부하 종료 5분 44초 만에 최소 2개로 줄었습니다.
 
 ## 실행 방법
 
