@@ -1,0 +1,17 @@
+# 배포 디렉터리에 이 파일과 k3s/, Caddyfile, .env 를 모아 deploy/oci/apply.sh 로 적용한다.
+# 설정 파일이 바뀌면 ConfigMap·Secret 이름의 해시가 바뀌어 그것을 쓰는 Pod 만 다시 뜬다.
+resources:
+  - k3s/postgres.yaml
+  - k3s/server.yaml
+  - k3s/caddy.yaml
+configMapGenerator:
+  - name: caddyfile
+    files: [Caddyfile]
+# 비밀 값은 배포 디렉터리의 .env 에서만 읽는다(저장소에는 .env.example 만 있다)
+secretGenerator:
+  - name: nadri-env
+    envs: [.env]
+images:
+  # apply.sh 가 배포할 서버 이미지 태그로 바꾼다
+  - name: nadri-server
+    newTag: latest

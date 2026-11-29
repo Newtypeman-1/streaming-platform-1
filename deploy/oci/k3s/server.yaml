@@ -1,0 +1,37 @@
+# API 서버
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nadri-server
+  labels: { app: nadri-server }
+spec:
+  selector:
+    matchLabels: { app: nadri-server }
+  template:
+    metadata:
+      labels: { app: nadri-server }
+    spec:
+      containers:
+        - name: server
+          image: nadri-server
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          # POSTGRES_*, TOSS_* (배포 디렉터리의 .env)
+          envFrom:
+            - secretRef: { name: nadri-env }
+          env:
+            - name: DATABASE_URL
+              value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+            - name: RUST_LOG
+              value: info,sqlx=warn,tower_http=warn
+---
+# 서버 Pod 들 앞의 주소. compose 때와 같은 이름(server)이라 Caddyfile 을 그대로 쓴다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: server
+spec:
+  selector: { app: nadri-server }
+  ports:
+    - port: 8000

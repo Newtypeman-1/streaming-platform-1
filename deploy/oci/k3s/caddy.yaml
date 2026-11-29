@@ -1,0 +1,30 @@
+# 공개 도메인의 HTTPS 입구. VM 의 80·443 포트(hostPort)로 받아 /api/* 를 server Service 로 보낸다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: caddy
+  labels: { app: caddy }
+spec:
+  replicas: 1
+  # hostPort 는 한 Pod 만 쓸 수 있으므로 교체할 때 먼저 내린다
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: caddy }
+  template:
+    metadata:
+      labels: { app: caddy }
+    spec:
+      containers:
+        - name: caddy
+          image: caddy:2
+          env:
+            - { name: NADRI_DOMAIN, valueFrom: { secretKeyRef: { name: nadri-env, key: NADRI_DOMAIN } } }
+          ports:
+            - { containerPort: 80, hostPort: 80, name: http }
+            - { containerPort: 443, hostPort: 443, name: https }
+            - { containerPort: 443, hostPort: 443, protocol: UDP, name: http3 }
+          volumeMounts:
+            - { name: config, mountPath: /etc/caddy/Caddyfile, subPath: Caddyfile }
+      volumes:
+        - name: config
+          configMap: { name: caddyfile }

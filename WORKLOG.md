@@ -399,3 +399,12 @@
 - 작업: `docker-compose.yml`에 프로젝트 이름 `nadri-1`을 지정하고 컨테이너 이름을 `nadri-1-postgres`·`nadri-1-mediamtx`·`nadri-1-https`로 바꿈. README의 DB 확인 명령도 같은 이름으로 맞춤
 - 이유: 프로젝트 이름이 폴더 이름(`twitch-copy`)에서 자동으로 정해지고 컨테이너는 옛 이름(`streaming-platform-*`)이라, 서비스 이름(나드리)과 맞지 않고 Docker 화면에서 알아보기 어려웠음
 - 결과: 기존 개발 DB 볼륨을 `nadri-1_postgres-data`로 옮겨 `nadri-1-postgres`로 띄우고 사용자 7·방송 13·댓글 2건이 그대로인 것 확인
+
+
+## 7단계: OCI VM 의 단일 노드 K3s 와 자동 확장
+
+### 007-01 feat: 단일 노드 K3s 에 서비스 배포
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-01)
+- 작업: K3s 서버 설정(`deploy/oci/k3s-config.yaml`, 내장 Traefik·ServiceLB·local-path·Gateway API CRD 끔, Metrics Server 유지), PostgreSQL·API 서버·Caddy 매니페스트(`deploy/oci/k3s/`)와 kustomization(설정 파일이 바뀐 Pod 만 교체, 비밀 값은 배포 디렉터리의 `.env` 에서 Secret 으로), 배포 디렉터리를 적용하는 `apply.sh`, VM 과 같은 K3s 를 Docker 컨테이너로 띄워 배포하는 `local.sh`, 배포 결과를 바깥에서 점검하는 `verify.sh`
+- 이유: 7단계에서 VM 의 서비스를 K3s 로 옮기기 전에, 같은 K3s 버전·설정·매니페스트를 이 컴퓨터에서 먼저 돌려 볼 수 있게 하기 위함. Caddy 는 기존 HTTPS 프록시와 인증서를 그대로 쓰도록 hostPort 80·443 으로 받고, 서버 Service 는 compose 때와 같은 이름(`server`)이라 Caddyfile 을 바꾸지 않음
+- 결과: 로컬 K3s v1.37.2 에서 노드 1대, `https://nadri.localhost:8443/api/health` 200 (`verify.sh` 2개 항목 통과)
