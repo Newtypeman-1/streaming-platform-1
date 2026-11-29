@@ -408,3 +408,9 @@
 - 작업: K3s 서버 설정(`deploy/oci/k3s-config.yaml`, 내장 Traefik·ServiceLB·local-path·Gateway API CRD 끔, Metrics Server 유지), PostgreSQL·API 서버·Caddy 매니페스트(`deploy/oci/k3s/`)와 kustomization(설정 파일이 바뀐 Pod 만 교체, 비밀 값은 배포 디렉터리의 `.env` 에서 Secret 으로), 배포 디렉터리를 적용하는 `apply.sh`, VM 과 같은 K3s 를 Docker 컨테이너로 띄워 배포하는 `local.sh`, 배포 결과를 바깥에서 점검하는 `verify.sh`
 - 이유: 7단계에서 VM 의 서비스를 K3s 로 옮기기 전에, 같은 K3s 버전·설정·매니페스트를 이 컴퓨터에서 먼저 돌려 볼 수 있게 하기 위함. Caddy 는 기존 HTTPS 프록시와 인증서를 그대로 쓰도록 hostPort 80·443 으로 받고, 서버 Service 는 compose 때와 같은 이름(`server`)이라 Caddyfile 을 바꾸지 않음
 - 결과: 로컬 K3s v1.37.2 에서 노드 1대, `https://nadri.localhost:8443/api/health` 200 (`verify.sh` 2개 항목 통과)
+
+### 007-02 feat: 준비된 서버 Pod 으로만 요청 보내기
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-02)
+- 작업: 서버 Deployment 에 readinessProbe(`GET /api/health`, 3초마다, 2번 실패하면 제외)를 넣고 `verify.sh` 에 점검 항목 추가
+- 이유: 막 뜬 Pod 이나 DB 에 닿지 않는 Pod 도 server Service 에 들어가 요청을 받았음
+- 결과: 로컬 K3s 에서 `verify.sh` 3개 항목 통과

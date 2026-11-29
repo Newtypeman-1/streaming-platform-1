@@ -18,5 +18,7 @@ status() { "${CURL[@]}" -o /dev/null -w '%{http_code}' "$@"; }
 echo "[$BASE]"
 check "노드 수" 1 "$(kubectl get nodes --no-headers 2>/dev/null | wc -l | tr -d ' ')"
 check "상태 확인 /api/health" 200 "$(status "$BASE/api/health")"
+server() { kubectl get deployment nadri-server -o jsonpath="{.spec.template.spec.containers[0].$1}" 2>/dev/null; }
+check "서버 준비 확인(readinessProbe)" /api/health "$(server readinessProbe.httpGet.path)"
 
 exit $failed

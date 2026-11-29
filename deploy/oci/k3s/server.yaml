@@ -25,6 +25,11 @@ spec:
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
             - name: RUST_LOG
               value: info,sqlx=warn,tower_http=warn
+          # DB 에 닿는 Pod 만 Service 에 넣는다(시작 직후·DB 장애 때 요청을 받지 않는다)
+          readinessProbe:
+            httpGet: { path: /api/health, port: 8000 }
+            periodSeconds: 3
+            failureThreshold: 2
 ---
 # 서버 Pod 들 앞의 주소. compose 때와 같은 이름(server)이라 Caddyfile 을 그대로 쓴다.
 apiVersion: v1
