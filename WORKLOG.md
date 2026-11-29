@@ -450,3 +450,9 @@
 - 작업: Caddy 의 인증서 저장 위치(`/data`)를 노드의 `/var/lib/nadri/caddy` 에 둠. `replace-check.sh` 가 Caddy Pod 도 지우고 교체 전후 인증서 지문을 비교
 - 이유: Caddy Pod 이 바뀔 때마다 인증서를 새로 받아, 재시작이 잦으면 Let's Encrypt 발급 횟수 제한에 걸릴 수 있었음
 - 결과: 로컬 K3s 에서 서버·DB·Caddy Pod 을 교체한 뒤에도 같은 인증서(같은 SHA-256 지문)를 내고 데이터도 그대로임(`replace-check.sh` 9개 항목 통과)
+
+### 007-09 refactor: 로컬 점검에서 인증서 확인을 끄지 않음
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-09)
+- 작업: `local.sh` 가 배포 후 Caddy 내부 루트 인증서를 `target/oci-local/caddy-root.crt` 로 꺼내고, `verify.sh`·`replace-check.sh` 는 인증서 확인을 끄는 대신(`TLS_INSECURE`) 그 루트 인증서를 믿게 함(`CA_FILE`)
+- 이유: 라이브 송출 확인에 쓰는 ffmpeg 는 인증서 확인을 끌 수 없어, 로컬 연습 클러스터에서도 인증서를 실제로 확인하는 방식으로 맞추기 위함
+- 결과: 로컬 K3s 에서 `CA_FILE` 을 주면 `verify.sh` 9개·`replace-check.sh` 9개 항목 통과, 주지 않으면 HTTPS 점검이 실패함

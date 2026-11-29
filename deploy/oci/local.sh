@@ -4,7 +4,8 @@
 #   deploy/oci/local.sh           # 띄우기·다시 배포하기 (클러스터가 떠 있으면 그대로 쓴다)
 #   deploy/oci/local.sh down      # 지우기
 # 서비스는 https://nadri.localhost:8443 (Caddy 내부 인증서), kubectl 은 target/oci-local/kubeconfig 로 접속한다:
-#   export KUBECONFIG=$PWD/target/oci-local/kubeconfig
+#   export KUBECONFIG=$PWD/target/oci-local/kubeconfig CA_FILE=$PWD/target/oci-local/caddy-root.crt
+#   deploy/oci/verify.sh https://nadri.localhost:8443
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -56,4 +57,9 @@ if [ ! -f "$APP/.env" ]; then
     POSTGRES_DB=nadri POSTGRES_USER=nadri "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > "$APP/.env"
 fi
 deploy/oci/apply.sh "$APP" "$TAG"
-echo "https://nadri.localhost:8443"
+
+# Caddy 가 nadri.localhost 인증서를 서명한 내부 루트 인증서. 점검 스크립트에 CA_FILE 로 넘긴다.
+ROOT=/var/lib/nadri/caddy/caddy/pki/authorities/local/root.crt
+until docker exec "$NAME" test -f "$ROOT" 2>/dev/null; do sleep 2; done
+docker exec "$NAME" cat "$ROOT" > "$DIR/caddy-root.crt"
+echo "https://nadri.localhost:8443 (CA_FILE=$DIR/caddy-root.crt)"

@@ -2,13 +2,13 @@
 # 서버·DB·Caddy Pod 을 교체해도 로그인 세션·업로드 영상·방송 상태·댓글·후원 주문과 HTTPS 인증서가 남는지
 # 같은 HTTPS 주소로 확인한다. 확인용 계정 두 개와 방송·댓글·후원 주문을 새로 만든 뒤,
 # 서버 Pod 을 모두 다시 띄우고 DB·Caddy Pod 을 지운다.
-# kubectl 은 KUBECONFIG 가 가리키는 클러스터를 쓴다. 로컬 연습 클러스터는 TLS_INSECURE=1.
+# kubectl 은 KUBECONFIG 가 가리키는 클러스터를 쓴다. 로컬 연습 클러스터는 CA_FILE=target/oci-local/caddy-root.crt.
 #   deploy/oci/replace-check.sh https://nadri.me
 # 모두 통과하면 0, 하나라도 실패하면 1 로 끝난다.
 set -uo pipefail
 
 BASE=${1:?사용법: deploy/oci/replace-check.sh <https://도메인>}
-CURL=(curl -s ${TLS_INSECURE:+-k})
+CURL=(curl -s ${CA_FILE:+--cacert "$CA_FILE"})
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 failed=0

@@ -11,8 +11,8 @@ check() { # 이름 기대값 실제값
   if [ "$2" = "$3" ]; then echo "  ok   $1: $3"; else echo "  FAIL $1: 기대 $2, 실제 $3"; failed=1; fi
 }
 
-# 로컬 연습 클러스터는 Caddy 내부 인증서를 쓰므로 TLS_INSECURE=1 로 인증서 확인을 끈다
-CURL=(curl -s ${TLS_INSECURE:+-k})
+# 로컬 연습 클러스터는 Caddy 내부 인증서를 쓰므로 CA_FILE=target/oci-local/caddy-root.crt 로 그 루트 인증서를 믿게 한다
+CURL=(curl -s ${CA_FILE:+--cacert "$CA_FILE"})
 status() { "${CURL[@]}" -o /dev/null -w '%{http_code}' "$@"; }
 
 echo "[$BASE]"
