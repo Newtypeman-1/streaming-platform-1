@@ -426,3 +426,9 @@
 - 작업: Caddy 가 서버로 보내는 연결을 재사용하지 않게 함(`keepalive off`). `verify.sh` 에 요청을 받은 Pod 수가 준비된 Pod 수와 같은지 점검 추가
 - 이유: server Service 는 연결 단위로 Pod 을 고르는데 Caddy 가 연결 하나를 계속 재사용해, Pod 이 2개여도 요청이 한 Pod 으로만 가고 HPA 가 새로 띄운 Pod 도 요청을 받지 못했음
 - 결과: 로컬 K3s 에서 HTTPS 요청 40번이 준비된 서버 Pod 2개에 모두 나뉨, `verify.sh` 7개 항목 통과
+
+### 007-05 feat: 서버·DB Pod 이 바뀌어도 데이터 유지
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-05)
+- 작업: PostgreSQL 데이터(`/var/lib/nadri/postgres`)와 업로드 영상(`/var/lib/nadri/videos`)을 노드 디스크에 두고 Pod 에 붙임. PostgreSQL 은 교체할 때 먼저 내리고 새로 띄움(Recreate). 영상 디렉터리는 서버 컨테이너 사용자에게 넘겨주는 init 컨테이너를 둠. Pod 교체 확인 스크립트 `replace-check.sh` 추가
+- 이유: 데이터가 Pod 안에만 있어 DB Pod 이 바뀌면 계정·로그인 세션·방송·댓글·후원 주문이 모두 사라지고, 서버 Pod 이 바뀌면 업로드 영상이 사라졌음
+- 결과: 로컬 K3s 에서 확인용 계정·녹화 방송·종료한 라이브·댓글·후원 주문을 만든 뒤 서버 Pod 을 모두 다시 띄우고 DB Pod 을 지워도, 같은 HTTPS 주소에서 로그인 세션·방송 상태·방송 목록·댓글·영상(같은 해시)·후원 주문이 그대로임(`replace-check.sh` 8개 항목 통과)
