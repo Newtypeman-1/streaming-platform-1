@@ -20,6 +20,10 @@ check "노드 수" 1 "$(kubectl get nodes --no-headers 2>/dev/null | wc -l | tr 
 check "상태 확인 /api/health" 200 "$(status "$BASE/api/health")"
 server() { kubectl get deployment nadri-server -o jsonpath="{.spec.template.spec.containers[0].$1}" 2>/dev/null; }
 check "서버 준비 확인(readinessProbe)" /api/health "$(server readinessProbe.httpGet.path)"
+# 요청마다 새로 연결해 응답한 Pod(X-Instance)을 모은다. 준비된 Pod 모두가 받아야 한다.
+ready=$(kubectl get deployment nadri-server -o jsonpath='{.status.readyReplicas}' 2>/dev/null)
+answered=$(for _ in $(seq 40); do "${CURL[@]}" -o /dev/null -w '%header{x-instance}\n' "$BASE/api/health"; done | sort -u | grep -c .)
+check "요청을 받은 서버 Pod 수(준비된 Pod 수)" "${ready:-?}" "$answered"
 
 hpa() { kubectl get horizontalpodautoscalers.v2.autoscaling nadri-server -o jsonpath="$1" 2>/dev/null; }
 check "HPA(autoscaling/v2) 대상·최소~최대·CPU 목표" "Deployment/nadri-server 2~4 cpu 50%" \

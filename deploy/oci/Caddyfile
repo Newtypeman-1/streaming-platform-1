@@ -4,8 +4,14 @@
 	encode zstd gzip
 
 	# API. Caddy 가 X-Forwarded-Proto: https 를 붙여 주므로 서버가 세션 쿠키에 Secure 를 붙인다.
+	# server 가 여러 Pod 앞의 Service 이면 Service 는 연결 단위로 Pod 을 고르므로,
+	# 연결을 재사용하지 않아야 요청이 여러 Pod 으로 나뉘고 새로 뜬 Pod 도 바로 요청을 받는다.
 	handle /api/* {
-		reverse_proxy server:8000
+		reverse_proxy server:8000 {
+			transport http {
+				keepalive off
+			}
+		}
 	}
 
 	# 데스크톱 클라이언트 다운로드 페이지(/download/)와 설치 파일(/downloads/...)

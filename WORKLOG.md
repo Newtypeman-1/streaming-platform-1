@@ -420,3 +420,9 @@
 - 작업: `autoscaling/v2` HPA 가 서버 Deployment 를 최소 2·최대 4개, CPU 목표 사용률 50% 로 조절. 서버 컨테이너에 CPU 요청량 100m(제한 500m)을 지정하고, Deployment 에서는 replicas 를 빼서 Pod 수를 HPA 만 정하게 함. `verify.sh` 에 HPA 설정·CPU 지표·replicas 점검 추가
 - 이유: HPA 의 CPU 사용률은 요청량 대비 비율이라 요청량이 없으면 사용률을 계산하지 못하고, 배포 설정에 replicas 가 있으면 배포할 때마다 HPA 가 늘려 둔 Pod 수가 되돌아감
 - 결과: 로컬 K3s 에서 HPA 가 `cpu: 1%/50%`, Pod 2개로 동작, `kubectl top pods` 로 Pod 별 CPU·메모리 확인, `verify.sh` 6개 항목 통과
+
+### 007-04 fix: API 요청이 서버 Pod 하나로만 가던 문제
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-04)
+- 작업: Caddy 가 서버로 보내는 연결을 재사용하지 않게 함(`keepalive off`). `verify.sh` 에 요청을 받은 Pod 수가 준비된 Pod 수와 같은지 점검 추가
+- 이유: server Service 는 연결 단위로 Pod 을 고르는데 Caddy 가 연결 하나를 계속 재사용해, Pod 이 2개여도 요청이 한 Pod 으로만 가고 HPA 가 새로 띄운 Pod 도 요청을 받지 못했음
+- 결과: 로컬 K3s 에서 HTTPS 요청 40번이 준비된 서버 Pod 2개에 모두 나뉨, `verify.sh` 7개 항목 통과
