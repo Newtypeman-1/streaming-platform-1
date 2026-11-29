@@ -432,3 +432,9 @@
 - 작업: PostgreSQL 데이터(`/var/lib/nadri/postgres`)와 업로드 영상(`/var/lib/nadri/videos`)을 노드 디스크에 두고 Pod 에 붙임. PostgreSQL 은 교체할 때 먼저 내리고 새로 띄움(Recreate). 영상 디렉터리는 서버 컨테이너 사용자에게 넘겨주는 init 컨테이너를 둠. Pod 교체 확인 스크립트 `replace-check.sh` 추가
 - 이유: 데이터가 Pod 안에만 있어 DB Pod 이 바뀌면 계정·로그인 세션·방송·댓글·후원 주문이 모두 사라지고, 서버 Pod 이 바뀌면 업로드 영상이 사라졌음
 - 결과: 로컬 K3s 에서 확인용 계정·녹화 방송·종료한 라이브·댓글·후원 주문을 만든 뒤 서버 Pod 을 모두 다시 띄우고 DB Pod 을 지워도, 같은 HTTPS 주소에서 로그인 세션·방송 상태·방송 목록·댓글·영상(같은 해시)·후원 주문이 그대로임(`replace-check.sh` 8개 항목 통과)
+
+### 007-06 fix: 배포 직후 점검에서 CPU 지표가 없다고 실패하던 문제
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-06)
+- 작업: `verify.sh` 가 HPA 의 CPU 사용률을 읽을 때 값이 없으면 5초 간격으로 최대 2분 기다림
+- 이유: 새로 뜬 서버 Pod 은 Metrics Server 에 지표가 쌓이기까지 30초~1분 걸려, 배포·Pod 교체 직후에 점검하면 HPA 사용률이 `<unknown>` 이라 실패했음
+- 결과: 로컬 K3s 에서 서버 Pod 을 다시 띄운 직후 점검해도 약 30초 뒤 7개 항목 모두 통과

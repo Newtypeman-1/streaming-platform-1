@@ -29,7 +29,12 @@ hpa() { kubectl get horizontalpodautoscalers.v2.autoscaling nadri-server -o json
 check "HPA(autoscaling/v2) 대상·최소~최대·CPU 목표" "Deployment/nadri-server 2~4 cpu 50%" \
   "$(hpa '{.spec.scaleTargetRef.kind}/{.spec.scaleTargetRef.name} {.spec.minReplicas}~{.spec.maxReplicas} {.spec.metrics[0].resource.name} {.spec.metrics[0].resource.target.averageUtilization}%')"
 # HPA 의 사용률은 컨테이너 CPU 요청량 대비라 요청량이 없으면 계산하지 못한다
-cpu=$(hpa '{.status.currentMetrics[0].resource.current.averageUtilization}')
+# 새로 뜬 Pod 은 지표가 쌓일 때까지 30초~1분 걸리므로 배포 직후에는 최대 2분 기다린다
+for _ in $(seq 24); do
+  cpu=$(hpa '{.status.currentMetrics[0].resource.current.averageUtilization}')
+  [ -n "$cpu" ] && break
+  sleep 5
+done
 # 배포 설정에 replicas 가 있으면 배포할 때마다 HPA 가 늘려 둔 Pod 수가 그 값으로 되돌아간다
 applied=$(kubectl get deployment nadri-server -o jsonpath='{.metadata.annotations.kubectl\.kubernetes\.io/last-applied-configuration}' 2>/dev/null)
 check "Pod 수는 HPA 만 정함(배포 설정에 replicas 없음)" 없음 "$(jq -r '.spec.replicas // "없음"' <<<"${applied:-{\}}")"
