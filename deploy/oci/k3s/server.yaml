@@ -35,6 +35,10 @@ spec:
           env:
             - name: DATABASE_URL
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+            - name: MEDIAMTX_URL
+              value: http://mediamtx:8889
+            - name: MEDIAMTX_API_URL
+              value: http://mediamtx:9997
             - name: RUST_LOG
               value: info,sqlx=warn,tower_http=warn
           # HPA 의 CPU 사용률은 requests 대비 비율이다

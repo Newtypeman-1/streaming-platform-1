@@ -456,3 +456,9 @@
 - 작업: `local.sh` 가 배포 후 Caddy 내부 루트 인증서를 `target/oci-local/caddy-root.crt` 로 꺼내고, `verify.sh`·`replace-check.sh` 는 인증서 확인을 끄는 대신(`TLS_INSECURE`) 그 루트 인증서를 믿게 함(`CA_FILE`)
 - 이유: 라이브 송출 확인에 쓰는 ffmpeg 는 인증서 확인을 끌 수 없어, 로컬 연습 클러스터에서도 인증서를 실제로 확인하는 방식으로 맞추기 위함
 - 결과: 로컬 K3s 에서 `CA_FILE` 을 주면 `verify.sh` 9개·`replace-check.sh` 9개 항목 통과, 주지 않으면 HTTPS 점검이 실패함
+
+### 007-10 feat: K3s 에서 라이브 영상 중계
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-10)
+- 작업: MediaMTX 를 K3s 에 띄움. 신호·제어(8889·9997)는 `mediamtx` Service 로 서버만 쓰고, 영상(8189 UDP·TCP)은 노드의 hostPort 로 받음. 설정(`mediamtx.yml`)은 ConfigMap, 공인 IP 는 Secret 에서 읽음. 공개 주소로 WHIP 송출을 해 보는 `live-check.sh` 추가
+- 이유: K3s 의 서버가 미디어 서버에 닿지 않아 송출 연결이 5XX 로 실패하고, 끊긴 라이브도 자동으로 끝나지 않았음
+- 결과: 로컬 K3s 에서 ffmpeg 로 `https://nadri.localhost:8443` 에 WHIP 송출 40초 유지·방송 live, 송출을 멈추면 방송이 자동으로 ended (`live-check.sh` 3개 항목 통과). `verify.sh` 9개·`replace-check.sh` 9개 항목도 통과

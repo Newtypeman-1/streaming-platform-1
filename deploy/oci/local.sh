@@ -30,7 +30,7 @@ rsync -a --delete deploy/oci/download/ "$DIR/site/download/"
 if [ -z "$(docker ps -q -f "name=^$NAME$")" ]; then
   docker rm -f "$NAME" >/dev/null 2>&1 || true
   docker run -d --name "$NAME" --privileged --tmpfs /run --tmpfs /var/run \
-    -p 127.0.0.1:6443:6443 -p 127.0.0.1:8443:443 \
+    -p 127.0.0.1:6443:6443 -p 127.0.0.1:8443:443 -p 127.0.0.1:8189:8189/udp -p 127.0.0.1:8189:8189/tcp \
     -v "$PWD/deploy/oci/k3s-config.yaml:/etc/rancher/k3s/config.yaml:ro" \
     -v "$PWD/$DIR/site:/opt/nadri/site:ro" \
     "$K3S_IMAGE" server >/dev/null
@@ -47,11 +47,11 @@ TAG=$(docker image inspect -f '{{.Id}}' nadri-server:local | cut -c8-19)
 docker tag nadri-server:local "nadri-server:$TAG"
 docker save "nadri-server:$TAG" | docker exec -i "$NAME" ctr images import - >/dev/null
 
-# 배포 디렉터리. .env 는 이 연습 클러스터 전용 값으로 한 번만 만든다(실제 비밀 값이 아니다).
+# 배포 디렉터리. PUBLIC_IP 는 영상(8189)을 받을 주소로, 이 컴퓨터에서는 127.0.0.1 이다. .env 는 이 연습 클러스터 전용 값으로 한 번만 만든다(실제 비밀 값이 아니다).
 APP=$DIR/app
 mkdir -p "$APP"
 rm -rf "$APP/k3s"
-cp -R deploy/oci/k3s deploy/oci/kustomization.yaml deploy/oci/Caddyfile "$APP/"
+cp -R deploy/oci/k3s deploy/oci/kustomization.yaml deploy/oci/Caddyfile mediamtx.yml "$APP/"
 if [ ! -f "$APP/.env" ]; then
   printf '%s\n' NADRI_DOMAIN=nadri.localhost PUBLIC_IP=127.0.0.1 \
     POSTGRES_DB=nadri POSTGRES_USER=nadri "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > "$APP/.env"

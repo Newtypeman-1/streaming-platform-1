@@ -1,0 +1,43 @@
+# 라이브 영상 중계 (WebRTC WHIP 송출 / WHEP 시청). 신호(SDP)와 제어는 API 서버가 mediamtx Service(8889·9997)로 하고,
+# 영상만 노드의 8189 포트(hostPort)로 송출자·시청자와 직접 주고받는다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mediamtx
+  labels: { app: mediamtx }
+spec:
+  replicas: 1
+  # hostPort 는 한 Pod 만 쓸 수 있으므로 교체할 때 먼저 내린다
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: mediamtx }
+  template:
+    metadata:
+      labels: { app: mediamtx }
+    spec:
+      containers:
+        - name: mediamtx
+          image: bluenviron/mediamtx:1.21.4
+          env:
+            # 송출자·시청자가 영상을 주고받을 때 접속할 VM 공인 IP (ICE 후보)
+            - { name: MTX_WEBRTCADDITIONALHOSTS, valueFrom: { secretKeyRef: { name: nadri-env, key: PUBLIC_IP } } }
+          ports:
+            - { containerPort: 8889, name: webrtc }
+            - { containerPort: 9997, name: api }
+            - { containerPort: 8189, hostPort: 8189, protocol: UDP, name: ice-udp }
+            - { containerPort: 8189, hostPort: 8189, protocol: TCP, name: ice-tcp }
+          volumeMounts:
+            - { name: config, mountPath: /mediamtx.yml, subPath: mediamtx.yml }
+      volumes:
+        - name: config
+          configMap: { name: mediamtx }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mediamtx
+spec:
+  selector: { app: mediamtx }
+  ports:
+    - { port: 8889, name: webrtc }
+    - { port: 9997, name: api }
