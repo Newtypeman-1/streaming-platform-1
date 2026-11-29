@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# 서버·DB Pod 을 교체해도 로그인 세션·업로드 영상·방송 상태·댓글·후원 주문이 남는지 같은 HTTPS 주소로 확인한다.
-# 확인용 계정 두 개와 방송·댓글·후원 주문을 새로 만든 뒤, 서버 Pod 을 모두 다시 띄우고 DB Pod 을 지운다.
+# 서버·DB·Caddy Pod 을 교체해도 로그인 세션·업로드 영상·방송 상태·댓글·후원 주문과 HTTPS 인증서가 남는지
+# 같은 HTTPS 주소로 확인한다. 확인용 계정 두 개와 방송·댓글·후원 주문을 새로 만든 뒤,
+# 서버 Pod 을 모두 다시 띄우고 DB·Caddy Pod 을 지운다.
 # kubectl 은 KUBECONFIG 가 가리키는 클러스터를 쓴다. 로컬 연습 클러스터는 TLS_INSECURE=1.
 #   deploy/oci/replace-check.sh https://nadri.me
 # 모두 통과하면 0, 하나라도 실패하면 1 로 끝난다.
@@ -17,6 +18,15 @@ check() { # 이름 기대값 실제값
 }
 as() { local who=$1; shift; "${CURL[@]}" -b "$WORK/$who" -c "$WORK/$who" "$@"; }
 json() { as "$1" -H 'Content-Type: application/json' -d "$3" "$BASE$2"; }
+certificate() { # 이 주소가 내는 인증서의 지문
+  local host=${BASE#https://} name port
+  name=${host%%:*} port=${host##*:}
+  [ "$port" = "$host" ] && port=443
+  # *.localhost 는 이 컴퓨터(로컬 연습 클러스터)
+  [[ $name == *localhost ]] && host=127.0.0.1:$port || host=$name:$port
+  echo | openssl s_client -connect "$host" -servername "$name" 2>/dev/null \
+    | openssl x509 -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2
+}
 # 종료 중인(Terminating) Pod 은 뺀다
 server_pods() {
   kubectl get pods -l app=nadri-server -o json \
@@ -36,13 +46,15 @@ comment="교체 전에 쓴 댓글 $stamp"
 json viewer "/api/broadcasts/$recorded/comments" "{\"body\":\"$comment\"}" >/dev/null
 order=$(json viewer "/api/broadcasts/$recorded/donations" '{"amount":1000}' | jq -r .orderId)
 video_before=$(as viewer "$BASE/api/broadcasts/$recorded/video" | shasum | cut -c1-12)
+certificate_before=$(certificate)
 echo "[$BASE] 방송 $recorded(녹화)·$live(라이브 종료), 후원 주문 $order"
 
-# 2. 교체: 서버 Pod 모두 다시 띄우기, DB Pod 지우기
+# 2. 교체: 서버 Pod 모두 다시 띄우기, DB·Caddy Pod 지우기
 before=$(server_pods)
 kubectl rollout restart deployment/nadri-server >/dev/null
-kubectl delete pod -l app=postgres --wait=true >/dev/null
+kubectl delete pod -l 'app in (postgres, caddy)' --wait=true >/dev/null
 kubectl rollout status deployment/postgres --timeout=300s >/dev/null
+kubectl rollout status deployment/caddy --timeout=300s >/dev/null
 kubectl rollout status deployment/nadri-server --timeout=300s >/dev/null
 until [ "$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 200 ]; do sleep 2; done
 check "서버 Pod 이 모두 바뀜" 0 "$(comm -12 <(echo "$before") <(server_pods) | grep -c .)"
@@ -54,6 +66,7 @@ check "라이브 방송 상태" ended "$(as viewer "$BASE/api/broadcasts/$live" 
 check "방송 목록에 있음" 2 "$(as viewer "$BASE/api/broadcasts" | jq "[.[] | select(.id == $recorded or .id == $live)] | length")"
 check "댓글" "$comment" "$(as viewer "$BASE/api/broadcasts/$recorded/comments" | jq -r '.[0].body')"
 check "업로드 영상" "$video_before" "$(as viewer "$BASE/api/broadcasts/$recorded/video" | shasum | cut -c1-12)"
+check "HTTPS 인증서(다시 받지 않음)" "$certificate_before" "$(certificate)"
 check "후원 주문" "$order" "$(json viewer "/api/donations/$order/fail" '{"code":"REPLACE_CHECK","message":"교체 확인용 주문"}' | jq -r .orderId)"
 
 exit $failed

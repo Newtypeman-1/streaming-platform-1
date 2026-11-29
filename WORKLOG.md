@@ -444,3 +444,9 @@
 - 작업: Caddy Pod 에 노드의 `/opt/nadri/site`(웹 앱 빌드·다운로드 페이지)를 읽기 전용으로 붙임. `local.sh` 가 웹 빌드와 다운로드 페이지를 모아 K3s 컨테이너의 같은 경로에 붙이고, `verify.sh` 에 웹 앱·다운로드 페이지 점검 추가
 - 이유: K3s 의 Caddy 는 API 만 넘겨주고 웹 앱(`/`)과 다운로드 페이지(`/download/`)는 404 였음
 - 결과: 로컬 K3s 에서 `/`·`/download/` 200, `verify.sh` 9개 항목 통과
+
+### 007-08 feat: Caddy Pod 이 바뀌어도 HTTPS 인증서 유지
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-08)
+- 작업: Caddy 의 인증서 저장 위치(`/data`)를 노드의 `/var/lib/nadri/caddy` 에 둠. `replace-check.sh` 가 Caddy Pod 도 지우고 교체 전후 인증서 지문을 비교
+- 이유: Caddy Pod 이 바뀔 때마다 인증서를 새로 받아, 재시작이 잦으면 Let's Encrypt 발급 횟수 제한에 걸릴 수 있었음
+- 결과: 로컬 K3s 에서 서버·DB·Caddy Pod 을 교체한 뒤에도 같은 인증서(같은 SHA-256 지문)를 내고 데이터도 그대로임(`replace-check.sh` 9개 항목 통과)
