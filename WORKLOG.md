@@ -414,3 +414,9 @@
 - 작업: 서버 Deployment 에 readinessProbe(`GET /api/health`, 3초마다, 2번 실패하면 제외)를 넣고 `verify.sh` 에 점검 항목 추가
 - 이유: 막 뜬 Pod 이나 DB 에 닿지 않는 Pod 도 server Service 에 들어가 요청을 받았음
 - 결과: 로컬 K3s 에서 `verify.sh` 3개 항목 통과
+
+### 007-03 feat: CPU 사용률에 따라 서버 Pod 수 자동 조절
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-03)
+- 작업: `autoscaling/v2` HPA 가 서버 Deployment 를 최소 2·최대 4개, CPU 목표 사용률 50% 로 조절. 서버 컨테이너에 CPU 요청량 100m(제한 500m)을 지정하고, Deployment 에서는 replicas 를 빼서 Pod 수를 HPA 만 정하게 함. `verify.sh` 에 HPA 설정·CPU 지표·replicas 점검 추가
+- 이유: HPA 의 CPU 사용률은 요청량 대비 비율이라 요청량이 없으면 사용률을 계산하지 못하고, 배포 설정에 replicas 가 있으면 배포할 때마다 HPA 가 늘려 둔 Pod 수가 되돌아감
+- 결과: 로컬 K3s 에서 HPA 가 `cpu: 1%/50%`, Pod 2개로 동작, `kubectl top pods` 로 Pod 별 CPU·메모리 확인, `verify.sh` 6개 항목 통과

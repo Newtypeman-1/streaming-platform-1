@@ -5,6 +5,7 @@ metadata:
   name: nadri-server
   labels: { app: nadri-server }
 spec:
+  # replicas 는 HPA 가 정한다(여기 적으면 배포할 때마다 그 수로 되돌아간다)
   selector:
     matchLabels: { app: nadri-server }
   template:
@@ -25,6 +26,10 @@ spec:
               value: postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
             - name: RUST_LOG
               value: info,sqlx=warn,tower_http=warn
+          # HPA 의 CPU 사용률은 requests 대비 비율이다
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
           # DB 에 닿는 Pod 만 Service 에 넣는다(시작 직후·DB 장애 때 요청을 받지 않는다)
           readinessProbe:
             httpGet: { path: /api/health, port: 8000 }
@@ -40,3 +45,24 @@ spec:
   selector: { app: nadri-server }
   ports:
     - port: 8000
+---
+# CPU 사용률(요청량 대비)에 따라 서버 Pod 을 2~4개로 조절한다. 최대 수 산정 근거는 README 7단계.
+# behavior 는 기본값: 늘릴 때는 바로, 줄일 때는 5분 동안 계속 낮을 때.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nadri-server
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: nadri-server
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
