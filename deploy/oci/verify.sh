@@ -18,6 +18,8 @@ status() { "${CURL[@]}" -o /dev/null -w '%{http_code}' "$@"; }
 echo "[$BASE]"
 check "노드 수" 1 "$(kubectl get nodes --no-headers 2>/dev/null | wc -l | tr -d ' ')"
 check "상태 확인 /api/health" 200 "$(status "$BASE/api/health")"
+check "웹 앱 /" 200 "$(status "$BASE/")"
+check "다운로드 페이지 /download/" 200 "$(status "$BASE/download/")"
 server() { kubectl get deployment nadri-server -o jsonpath="{.spec.template.spec.containers[0].$1}" 2>/dev/null; }
 check "서버 준비 확인(readinessProbe)" /api/health "$(server readinessProbe.httpGet.path)"
 # 요청마다 새로 연결해 응답한 Pod(X-Instance)을 모은다. 준비된 Pod 모두가 받아야 한다.

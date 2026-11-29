@@ -19,12 +19,19 @@ if [ "${1:-}" = down ]; then
   exit 0
 fi
 
-mkdir -p "$DIR"
+# 웹 앱(이미 빌드한 결과가 없으면 빌드)과 다운로드 페이지. VM 처럼 /opt/nadri/site 로 붙인다.
+WEB=target/dx/web/release/web/public
+[ -f "$WEB/index.html" ] || (cd web && dx bundle --platform web --release)
+mkdir -p "$DIR/site"
+rsync -a --delete "$WEB/" "$DIR/site/web/"
+rsync -a --delete deploy/oci/download/ "$DIR/site/download/"
+
 if [ -z "$(docker ps -q -f "name=^$NAME$")" ]; then
   docker rm -f "$NAME" >/dev/null 2>&1 || true
   docker run -d --name "$NAME" --privileged --tmpfs /run --tmpfs /var/run \
     -p 127.0.0.1:6443:6443 -p 127.0.0.1:8443:443 \
     -v "$PWD/deploy/oci/k3s-config.yaml:/etc/rancher/k3s/config.yaml:ro" \
+    -v "$PWD/$DIR/site:/opt/nadri/site:ro" \
     "$K3S_IMAGE" server >/dev/null
 fi
 

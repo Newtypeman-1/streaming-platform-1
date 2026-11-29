@@ -438,3 +438,9 @@
 - 작업: `verify.sh` 가 HPA 의 CPU 사용률을 읽을 때 값이 없으면 5초 간격으로 최대 2분 기다림
 - 이유: 새로 뜬 서버 Pod 은 Metrics Server 에 지표가 쌓이기까지 30초~1분 걸려, 배포·Pod 교체 직후에 점검하면 HPA 사용률이 `<unknown>` 이라 실패했음
 - 결과: 로컬 K3s 에서 서버 Pod 을 다시 띄운 직후 점검해도 약 30초 뒤 7개 항목 모두 통과
+
+### 007-07 feat: K3s 의 Caddy 가 웹 앱과 다운로드 페이지 제공
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-07)
+- 작업: Caddy Pod 에 노드의 `/opt/nadri/site`(웹 앱 빌드·다운로드 페이지)를 읽기 전용으로 붙임. `local.sh` 가 웹 빌드와 다운로드 페이지를 모아 K3s 컨테이너의 같은 경로에 붙이고, `verify.sh` 에 웹 앱·다운로드 페이지 점검 추가
+- 이유: K3s 의 Caddy 는 API 만 넘겨주고 웹 앱(`/`)과 다운로드 페이지(`/download/`)는 404 였음
+- 결과: 로컬 K3s 에서 `/`·`/download/` 200, `verify.sh` 9개 항목 통과

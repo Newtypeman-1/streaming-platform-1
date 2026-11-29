@@ -1,4 +1,5 @@
-# 공개 도메인의 HTTPS 입구. VM 의 80·443 포트(hostPort)로 받아 /api/* 를 server Service 로 보낸다.
+# 공개 도메인의 HTTPS 입구. VM 의 80·443 포트(hostPort)로 받아 /api/* 는 server Service 로 보내고,
+# 웹 앱·다운로드 페이지는 노드의 /opt/nadri/site 에서 바로 낸다(배포할 때 올린다).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,6 +26,9 @@ spec:
             - { containerPort: 443, hostPort: 443, protocol: UDP, name: http3 }
           volumeMounts:
             - { name: config, mountPath: /etc/caddy/Caddyfile, subPath: Caddyfile }
+            - { name: site, mountPath: /srv/site, readOnly: true }
       volumes:
         - name: config
           configMap: { name: caddyfile }
+        - name: site
+          hostPath: { path: /opt/nadri/site, type: Directory }
