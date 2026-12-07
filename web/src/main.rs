@@ -61,7 +61,7 @@ fn App() -> Element {
 fn Layout() -> Element {
     rsx! {
         header { class: "header",
-            Link { to: Route::BroadcastList {}, class: "logo", "streaming-platform" }
+            Link { to: Route::BroadcastList {}, class: "logo", "나드리" }
             nav { class: "row",
                 Link { to: Route::BroadcastNew {}, class: "button secondary", "녹화 등록" }
                 Link { to: Route::LiveStudio {}, class: "button", "라이브 시작" }
