@@ -43,10 +43,10 @@ spec:
               value: http://mediamtx:9997
             - name: RUST_LOG
               value: info,sqlx=warn,tower_http=warn
-          # HPA 의 CPU 사용률은 requests 대비 비율이다
+          # HPA 의 CPU 사용률은 requests 대비 비율이다. 제한 250m 은 최대 4개일 때 합이 VM 의 CPU 1코어가 되게 한 값(README 7단계)
           resources:
             requests: { cpu: 100m, memory: 64Mi }
-            limits: { cpu: 500m, memory: 256Mi }
+            limits: { cpu: 250m, memory: 256Mi }
           # DB 에 닿는 Pod 만 Service 에 넣는다(시작 직후·DB 장애 때 요청을 받지 않는다)
           readinessProbe:
             httpGet: { path: /api/health, port: 8000 }

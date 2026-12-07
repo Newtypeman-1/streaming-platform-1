@@ -504,3 +504,9 @@
 - 작업: `deploy.sh` 가 매니페스트·설정(`k3s/`, `kustomization.yaml`, `Caddyfile`, `mediamtx.yml`)을 VM 의 `/opt/nadri` 로 올리고, 서버 이미지를 K3s 의 containerd 에 넣은 뒤 `apply.sh` 로 적용함. 마지막 상태 확인은 DNS 와 상관없이 `.env` 의 공인 IP 로 함. Docker Compose 구성(`compose.yml`)과 `.env` 의 `SERVER_TAG` 를 없앰
 - 이유: 7단계부터 VM 의 서비스를 K3s 에서 운영하기 위함. 서버 이미지 태그는 이제 kustomization 이 정함
 - 결과: A1 VM 에 배포 완료, `RESOLVE` 로 새 VM 을 점검해 `verify.sh` 노드·HTTPS·웹 앱·다운로드·readinessProbe·요청 분산·HPA 항목 통과
+
+### 007-18 fix: 1 OCPU VM 에서 최대 Pod 수가 노드에 들어가지 않던 문제
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-18)
+- 작업: A1(1 OCPU·6GB)에서 잰 값으로 K3s 예약량을 `kube-reserved` CPU 100m·메모리 700Mi, `system-reserved` CPU 100m·메모리 300Mi 로 바꿈. 서버 컨테이너의 CPU 제한을 500m → 250m 으로 낮춤
+- 이유: 2코어를 가정한 예약량(CPU 300m)으로는 할당 가능 CPU 가 700m 이라 서버 외 요청량 400m 를 빼면 서버 Pod 이 3개까지만 들어가, 최대 4개가 넘쳤음(`verify.sh`: CPU -100m). 대기 중 노드 전체 CPU 는 약 30m 였고, 메모리는 k3s 서버 약 470MB + containerd 약 185MB 로 예전 예약량(400Mi)보다 컸음. CPU 가 1코어라 제한 500m 이면 Pod 2개로 이미 코어를 다 써서 4개로 늘려도 쓸 수 있는 CPU 가 늘지 않았음
+- 결과: A1 VM 의 할당 가능 CPU 800m, 최대 4개까지 할당 가능량 안에 들어감. `verify.sh` 11개 항목 통과
