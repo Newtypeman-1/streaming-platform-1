@@ -522,3 +522,9 @@
 - 작업: `live-check.sh` 가 마지막에 확인용 방송을 지우고, 지운 뒤 조회가 404 인지 점검
 - 이유: 운영 중인 공개 주소에서 확인하면 "송출 확인" 방송이 공개 방송 목록에 남았음
 - 결과: `https://nadri.me` 에서 `live-check.sh` 4개 항목 통과, 확인 후 방송 목록은 기존 방송 3개 그대로
+
+### 007-21 docs: README 7단계 OCI A1 이전·배포 절차·VM 확인 결과
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-21)
+- 작업: README 7단계에 운영 VM(A1.Flex, arm64, 1 OCPU·6GB) 정보, VM 배포 재현 절차(`setup-vm.sh` → `.env` → `deploy.sh` → `kubeconfig.sh` → 점검), E2.1.Micro → A1 이전 순서, A1 기준 최대 Pod 수 산정 근거, 공개 주소 확인 결과와 부하 전·중·후 기록을 추가. 6단계의 VM·배포 절차에는 7단계로 옮겼다는 안내를 붙임
+- 이유: 공개 주소가 A1 의 K3s 로 옮겨 가 실제 운영 환경 기준으로 재현 절차와 결과를 남기기 위함
+- 결과: 문서만 변경. `https://nadri.me` 에서 공개 주소 점검 10개, `verify.sh` 11개, `live-check.sh` 4개 항목 통과, 이전 전 A1 에서 `replace-check.sh` 10개 항목 통과, 부하(가상 사용자 30명·4분, 요청 114,366번 실패 0) 중 Pod 2 → 4개, 부하 종료 5분 26초 뒤 2개
