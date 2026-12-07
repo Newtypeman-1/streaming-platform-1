@@ -41,8 +41,12 @@ async fn list(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json
         .order_by_asc(comment::Column::Id)
         .all(&state.db)
         .await?;
-    // 작성자는 NOT NULL 외래 키라 항상 있다
-    Ok(Json(comments.into_iter().filter_map(|(c, author)| Some(to_response(c, author?))).collect()))
+    Ok(Json(
+        comments
+            .into_iter()
+            .map(|(c, author)| to_response(c, author.expect("댓글 작성자는 NOT NULL 외래 키라 항상 있다")))
+            .collect(),
+    ))
 }
 
 async fn write(

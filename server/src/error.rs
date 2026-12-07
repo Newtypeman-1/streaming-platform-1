@@ -8,8 +8,10 @@ use shared::ErrorResponse;
 use crate::auth::AuthError;
 use crate::broadcast::BroadcastError;
 use crate::comment::CommentError;
+use crate::donation::DonationError;
 use crate::live::LiveError;
 use crate::media::MediaError;
+use crate::payment::PaymentError;
 
 #[derive(Debug)]
 pub enum AppError {
@@ -59,7 +61,10 @@ impl From<BroadcastError> for AppError {
         match e {
             BroadcastError::NotOwner => AppError::Forbidden(e.to_string()),
             BroadcastError::StillLive => AppError::Conflict(e.to_string()),
-            _ => AppError::BadRequest(e.to_string()),
+            BroadcastError::EmptyTitle
+            | BroadcastError::TitleTooLong
+            | BroadcastError::NotAVideo
+            | BroadcastError::EmptyVideo => AppError::BadRequest(e.to_string()),
         }
     }
 }
@@ -91,6 +96,28 @@ impl From<MediaError> for AppError {
                 AppError::BadGateway("방송 서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.")
             }
         }
+    }
+}
+
+impl From<DonationError> for AppError {
+    fn from(e: DonationError) -> Self {
+        match e {
+            DonationError::NotDonor => AppError::Forbidden(e.to_string()),
+            DonationError::AlreadyDone | DonationError::Ended | DonationError::RecipientGone => AppError::Conflict(e.to_string()),
+            DonationError::PaymentMismatch => AppError::BadGateway("결제 서비스 응답이 주문과 달라 후원을 확정하지 않았습니다."),
+            DonationError::InvalidAmount
+            | DonationError::NoRecipient
+            | DonationError::SelfDonation
+            | DonationError::AmountMismatch
+            | DonationError::Rejected(_) => AppError::BadRequest(e.to_string()),
+        }
+    }
+}
+
+impl From<PaymentError> for AppError {
+    fn from(e: PaymentError) -> Self {
+        tracing::warn!("{e}");
+        AppError::BadGateway("결제 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.")
     }
 }
 
@@ -128,24 +155,5 @@ where
             Ok(Json(value)) => Ok(JsonBody(value)),
             Err(_) => Err(AppError::BadRequest("요청 본문(JSON)이 올바르지 않습니다.".into())),
         }
-    }
-}
-
-impl From<crate::donation::DonationError> for AppError {
-    fn from(e: crate::donation::DonationError) -> Self {
-        use crate::donation::DonationError;
-        match e {
-            DonationError::NotDonor => AppError::Forbidden(e.to_string()),
-            DonationError::AlreadyDone | DonationError::Ended | DonationError::RecipientGone => AppError::Conflict(e.to_string()),
-            DonationError::PaymentMismatch => AppError::BadGateway("결제 서비스 응답이 주문과 달라 후원을 확정하지 않았습니다."),
-            _ => AppError::BadRequest(e.to_string()),
-        }
-    }
-}
-
-impl From<crate::payment::PaymentError> for AppError {
-    fn from(e: crate::payment::PaymentError) -> Self {
-        tracing::warn!("{e}");
-        AppError::BadGateway("결제 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.")
     }
 }

@@ -55,11 +55,13 @@ async fn summary(State(state): State<AppState>, Path(id): Path<i64>) -> Result<J
         .order_by_desc(donation::Column::Id)
         .all(&state.db)
         .await?;
-    // 후원자는 NOT NULL 외래 키, 승인 시각은 확정할 때 함께 기록하므로 항상 있다
     let donations: Vec<DonationResponse> = rows
         .into_iter()
-        .filter_map(|(d, donor)| {
-            Some(DonationResponse { id: d.id, donor: donor?.into(), amount: d.amount, approved_at: d.approved_at?.to_rfc3339() })
+        .map(|(d, donor)| DonationResponse {
+            id: d.id,
+            donor: donor.expect("후원자는 NOT NULL 외래 키라 항상 있다").into(),
+            amount: d.amount,
+            approved_at: d.approved_at.expect("확정된 후원은 승인 시각을 함께 기록한다").to_rfc3339(),
         })
         .collect();
     Ok(Json(DonationSummary {

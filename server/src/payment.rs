@@ -27,6 +27,45 @@ impl PaymentGateway {
             test_code: None,
         }
     }
+
+    /// 결제 승인 요청에 테스트 코드 헤더를 붙여 실패를 재현한다. 라이브 키에서는 결제 서비스가 무시한다.
+    pub fn with_test_code(mut self, code: &str) -> Self {
+        self.test_code = Some(code.to_string());
+        self
+    }
+
+    /// 결제 승인. 결제창 인증을 마친 결제를 실제로 승인한다.
+    /// 주문번호를 멱등키로 실어, 응답이 끊겨 다시 요청해도 결제 서비스가 첫 응답을 돌려주게 한다.
+    pub async fn confirm(&self, payment_key: &str, order_id: &str, amount: i64) -> Result<Payment, PaymentError> {
+        let mut req = self
+            .http
+            .post(format!("{}/v1/payments/confirm", self.api_url))
+            .header("Idempotency-Key", order_id)
+            .json(&serde_json::json!({ "paymentKey": payment_key, "orderId": order_id, "amount": amount }));
+        if let Some(code) = &self.test_code {
+            req = req.header("TossPayments-Test-Code", code);
+        }
+        self.send(req).await
+    }
+
+    /// 결제 조회. 통지(웹훅) 내용은 서명이 없으므로 이 조회 결과로 확인한다.
+    pub async fn find(&self, payment_key: &str) -> Result<Payment, PaymentError> {
+        self.send(self.http.get(format!("{}/v1/payments/{payment_key}", self.api_url))).await
+    }
+
+    /// 시크릿 키 Basic 인증(`시크릿키:` 의 Base64)으로 보내고 결제 객체를 받는다.
+    async fn send(&self, req: reqwest::RequestBuilder) -> Result<Payment, PaymentError> {
+        let res = req.basic_auth(&self.secret_key, None::<&str>).send().await?;
+        let status = res.status();
+        if status.is_success() {
+            return Ok(res.json().await?);
+        }
+        match res.json::<TossError>().await {
+            Ok(e) if status.is_client_error() => Err(PaymentError::Rejected { code: e.code, message: e.message }),
+            Ok(e) => Err(PaymentError::Failed(format!("{status} {}: {}", e.code, e.message))),
+            Err(_) => Err(PaymentError::Failed(format!("{status}"))),
+        }
+    }
 }
 
 /// 결제 서비스의 결제 객체 중 이 서버가 확인하는 필드
@@ -67,47 +106,6 @@ impl From<reqwest::Error> for PaymentError {
 struct TossError {
     code: String,
     message: String,
-}
-
-impl PaymentGateway {
-    /// 결제 승인 요청에 테스트 코드 헤더를 붙여 실패를 재현한다. 라이브 키에서는 결제 서비스가 무시한다.
-    pub fn with_test_code(mut self, code: &str) -> Self {
-        self.test_code = Some(code.to_string());
-        self
-    }
-
-    /// 결제 승인. 결제창 인증을 마친 결제를 실제로 승인한다.
-    /// 주문번호를 멱등키로 실어, 응답이 끊겨 다시 요청해도 결제 서비스가 첫 응답을 돌려주게 한다.
-    pub async fn confirm(&self, payment_key: &str, order_id: &str, amount: i64) -> Result<Payment, PaymentError> {
-        let mut req = self
-            .http
-            .post(format!("{}/v1/payments/confirm", self.api_url))
-            .header("Idempotency-Key", order_id)
-            .json(&serde_json::json!({ "paymentKey": payment_key, "orderId": order_id, "amount": amount }));
-        if let Some(code) = &self.test_code {
-            req = req.header("TossPayments-Test-Code", code);
-        }
-        self.send(req).await
-    }
-
-    /// 결제 조회. 통지(웹훅) 내용은 서명이 없으므로 이 조회 결과로 확인한다.
-    pub async fn find(&self, payment_key: &str) -> Result<Payment, PaymentError> {
-        self.send(self.http.get(format!("{}/v1/payments/{payment_key}", self.api_url))).await
-    }
-
-    /// 시크릿 키 Basic 인증(`시크릿키:` 의 Base64)으로 보내고 결제 객체를 받는다.
-    async fn send(&self, req: reqwest::RequestBuilder) -> Result<Payment, PaymentError> {
-        let res = req.basic_auth(&self.secret_key, None::<&str>).send().await?;
-        let status = res.status();
-        if status.is_success() {
-            return Ok(res.json().await?);
-        }
-        match res.json::<TossError>().await {
-            Ok(e) if status.is_client_error() => Err(PaymentError::Rejected { code: e.code, message: e.message }),
-            Ok(e) => Err(PaymentError::Failed(format!("{status} {}: {}", e.code, e.message))),
-            Err(_) => Err(PaymentError::Failed(format!("{status}"))),
-        }
-    }
 }
 
 #[cfg(test)]
