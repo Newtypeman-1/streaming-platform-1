@@ -40,6 +40,13 @@ pub struct Payment {
     pub total_amount: i64,
 }
 
+impl Payment {
+    /// 승인 완료(DONE)
+    pub fn is_done(&self) -> bool {
+        self.status == "DONE"
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum PaymentError {
     /// 결제 서비스가 요청을 거절했다 (카드 거절, 잘못된 키 등)
@@ -106,6 +113,15 @@ impl PaymentGateway {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 승인_완료는_DONE_상태뿐이다() {
+        let payment = |status: &str| Payment { payment_key: "p".into(), order_id: "o".into(), status: status.into(), total_amount: 1 };
+        assert!(payment("DONE").is_done());
+        for status in ["READY", "IN_PROGRESS", "CANCELED", "ABORTED", "done"] {
+            assert!(!payment(status).is_done(), "{status}");
+        }
+    }
 
     #[tokio::test]
     async fn 결제_API_주소가_https_여도_TLS_연결을_시도한다() {

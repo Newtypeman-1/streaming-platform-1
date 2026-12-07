@@ -150,7 +150,7 @@ async fn confirm(
         Ok(payment) => payment,
         // 앞선 승인 응답만 끊겼을 수 있으므로 거절이어도 결제 서비스에 조회해 승인 여부를 확인한다
         Err(PaymentError::Rejected { message, .. }) => match state.payments.find(&req.payment_key).await {
-            Ok(payment) if payment.status == "DONE" => payment,
+            Ok(payment) if payment.is_done() => payment,
             Ok(_) | Err(PaymentError::Rejected { .. }) => {
                 return Err(fail(&state, &model, DonationError::Rejected(message)).await);
             }
@@ -253,7 +253,7 @@ async fn webhook(State(state): State<AppState>, JsonBody(event): JsonBody<Webhoo
         Err(e) => return Err(e.into()),
     };
     // 승인 전 단계의 통지는 확정할 것이 없다
-    if payment.status != "DONE" {
+    if !payment.is_done() {
         return Ok(StatusCode::OK);
     }
     if let Err(e) = verify_payment(&model.order_id, model.amount, &payment) {

@@ -30,7 +30,7 @@ pub enum DonationError {
 
 /// 결제 서비스가 승인했다고 알려 준 결제가 이 주문의 것인지: 같은 주문번호, 같은 금액, 승인 완료(DONE).
 pub fn verify_payment(order_id: &str, amount: i64, payment: &Payment) -> Result<(), DonationError> {
-    if payment.order_id != order_id || payment.total_amount != amount || payment.status != "DONE" {
+    if payment.order_id != order_id || payment.total_amount != amount || !payment.is_done() {
         return Err(DonationError::PaymentMismatch);
     }
     Ok(())
