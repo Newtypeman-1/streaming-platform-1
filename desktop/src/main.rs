@@ -53,7 +53,7 @@ fn App() -> Element {
                                         onclick: move |_| selected.set(Some(b.clone())),
                                         StatusBadge { status: b.status }
                                         div { class: "title", "{b.title}" }
-                                        div { class: "meta", "{owner(&b)} · {short_time(&b.created_at)}" }
+                                        div { class: "meta", "{owner(&b)} · {short_time(&b.created_at, local_offset())}" }
                                     }
                                 }
                             }
@@ -86,7 +86,7 @@ fn Player(broadcast: BroadcastResponse) -> Element {
     let api = use_context::<Api>();
     rsx! {
         h2 { "{broadcast.title}" }
-        p { class: "meta", "{owner(&broadcast)} · {short_time(&broadcast.created_at)}" }
+        p { class: "meta", "{owner(&broadcast)} · {short_time(&broadcast.created_at, local_offset())}" }
         if broadcast.status == BroadcastStatus::Live {
             LivePlayer { id: broadcast.id }
         } else if let Some(src) = api.video_url(&broadcast) {
@@ -153,7 +153,25 @@ fn owner(b: &BroadcastResponse) -> String {
     b.owner.as_ref().map_or_else(|| "알 수 없음".to_string(), |o| o.username.clone())
 }
 
-/// `2026-11-22T10:00:00Z` → `2026-11-22 10:00`
-fn short_time(rfc3339: &str) -> String {
-    rfc3339.get(..16).unwrap_or(rfc3339).replace('T', " ")
+fn local_offset() -> chrono::FixedOffset {
+    *chrono::Local::now().offset()
+}
+
+/// RFC 3339 시각을 `offset` 시간대의 `2026-11-22 10:00` 형식으로. 읽을 수 없으면 그대로 둔다.
+fn short_time(rfc3339: &str, offset: chrono::FixedOffset) -> String {
+    match chrono::DateTime::parse_from_rfc3339(rfc3339) {
+        Ok(t) => t.with_timezone(&offset).format("%Y-%m-%d %H:%M").to_string(),
+        Err(_) => rfc3339.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 시각은_주어진_시간대로_바꿔_보여_준다() {
+        let kst = chrono::FixedOffset::east_opt(9 * 3600).unwrap();
+        assert_eq!(short_time("2026-11-22T20:30:00+00:00", kst), "2026-11-23 05:30");
+    }
 }
