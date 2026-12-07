@@ -348,7 +348,7 @@
 | 웹 앱 | https://nadri.me |
 | API 상태 확인 | https://nadri.me/api/health |
 | 데스크톱 다운로드 | https://nadri.me/download/ |
-| 설치 파일 Release | https://github.com/Newtypeman-1/streaming-platform-1/releases/tag/desktop-v0.1.0 |
+| 설치 파일 Release | https://github.com/Newtypeman-1/streaming-platform-1/releases/tag/desktop-v0.1.1 |
 
 ### 도메인
 
