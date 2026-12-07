@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
 
-use shared::{BroadcastResponse, BroadcastStatus};
+use shared::{BroadcastResponse, BroadcastStatus, TITLE_MAX_CHARS};
 
 use crate::Route;
 use crate::api;
@@ -148,7 +148,7 @@ fn TitleBar(broadcast: BroadcastResponse) -> Element {
         div { class: "title-row",
             if let Some(text) = editing() {
                 form { class: "row", style: "flex: 1", onsubmit: save,
-                    input { class: "inline-input", value: "{text}", maxlength: 100, required: true, oninput: move |e| editing.set(Some(e.value())) }
+                    input { class: "inline-input", value: "{text}", maxlength: TITLE_MAX_CHARS as i64, required: true, oninput: move |e| editing.set(Some(e.value())) }
                     button { class: "button", "저장" }
                     button {
                         class: "button secondary",
@@ -217,7 +217,7 @@ fn RegisterForm() -> Element {
                 "제목"
                 input {
                     value: "{title}",
-                    maxlength: 100,
+                    maxlength: TITLE_MAX_CHARS as i64,
                     required: true,
                     oninput: move |e| title.set(e.value()),
                 }

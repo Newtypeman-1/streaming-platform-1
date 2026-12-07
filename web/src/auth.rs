@@ -2,7 +2,7 @@
 //! 화면은 로그인 여부에 따라 버튼을 보이거나 숨길 뿐이고, 실제 권한 검사는 서버가 한다.
 
 use dioxus::prelude::*;
-use shared::UserResponse;
+use shared::{PASSWORD_MAX_CHARS, PASSWORD_MIN_CHARS, USERNAME_MAX_CHARS, USERNAME_MIN_CHARS, UserResponse};
 
 use crate::Route;
 use crate::api;
@@ -136,7 +136,7 @@ fn AuthForm(signup: bool) -> Element {
                     oninput: move |e| username.set(e.value()),
                 }
                 if signup {
-                    span { class: "meta", "영문 소문자·숫자·밑줄(_) 3~20자" }
+                    span { class: "meta", "영문 소문자·숫자·밑줄(_) {USERNAME_MIN_CHARS}~{USERNAME_MAX_CHARS}자" }
                 }
             }
             label {
@@ -149,7 +149,7 @@ fn AuthForm(signup: bool) -> Element {
                     oninput: move |e| password.set(e.value()),
                 }
                 if signup {
-                    span { class: "meta", "8~64자" }
+                    span { class: "meta", "{PASSWORD_MIN_CHARS}~{PASSWORD_MAX_CHARS}자" }
                 }
             }
             if let Some(e) = error() {

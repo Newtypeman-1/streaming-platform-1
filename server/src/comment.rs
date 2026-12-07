@@ -1,12 +1,12 @@
 //! 댓글 도메인 규칙.
 
-pub const BODY_MAX_CHARS: usize = 500;
+pub use shared::COMMENT_MAX_CHARS;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CommentError {
     #[error("댓글 내용을 입력해주세요.")]
     EmptyBody,
-    #[error("댓글은 {BODY_MAX_CHARS}자 이하여야 합니다.")]
+    #[error("댓글은 {COMMENT_MAX_CHARS}자 이하여야 합니다.")]
     BodyTooLong,
     #[error("댓글 작성자만 할 수 있습니다.")]
     NotAuthor,
@@ -18,7 +18,7 @@ pub fn normalize_body(body: &str) -> Result<String, CommentError> {
     if trimmed.is_empty() {
         return Err(CommentError::EmptyBody);
     }
-    if trimmed.chars().count() > BODY_MAX_CHARS {
+    if trimmed.chars().count() > COMMENT_MAX_CHARS {
         return Err(CommentError::BodyTooLong);
     }
     Ok(trimmed.to_string())

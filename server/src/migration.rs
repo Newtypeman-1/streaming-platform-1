@@ -123,7 +123,7 @@ mod m20261121_000003_add_comment {
                         .col(big_pk_auto(Comment::Id))
                         .col(big_integer(Comment::BroadcastId))
                         .col(big_integer(Comment::UserId))
-                        .col(string_len(Comment::Body, crate::comment::BODY_MAX_CHARS as u32))
+                        .col(string_len(Comment::Body, crate::comment::COMMENT_MAX_CHARS as u32))
                         .col(timestamp_with_time_zone(Comment::CreatedAt))
                         .col(timestamp_with_time_zone_null(Comment::UpdatedAt))
                         .foreign_key(

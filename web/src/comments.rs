@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 use gloo_timers::future::TimeoutFuture;
-use shared::CommentResponse;
+use shared::{COMMENT_MAX_CHARS, CommentResponse};
 
 use crate::Route;
 use crate::api;
@@ -69,8 +69,8 @@ pub fn Comments(broadcast_id: i64, live: bool) -> Element {
                     form { class: "comment-form", onsubmit,
                         textarea {
                             value: "{draft}",
-                            placeholder: "댓글을 남겨 보세요 (500자까지)",
-                            maxlength: 500,
+                            placeholder: "댓글을 남겨 보세요 ({COMMENT_MAX_CHARS}자까지)",
+                            maxlength: COMMENT_MAX_CHARS as i64,
                             required: true,
                             oninput: move |e| draft.set(e.value()),
                         }
@@ -141,7 +141,7 @@ fn CommentItem(comment: CommentResponse, on_change: EventHandler<()>) -> Element
             }
             if let Some(text) = editing() {
                 form { class: "comment-form", onsubmit: save,
-                    textarea { value: "{text}", maxlength: 500, required: true, oninput: move |e| editing.set(Some(e.value())) }
+                    textarea { value: "{text}", maxlength: COMMENT_MAX_CHARS as i64, required: true, oninput: move |e| editing.set(Some(e.value())) }
                     div { class: "row",
                         button { class: "button", "저장" }
                         button {

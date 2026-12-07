@@ -2,7 +2,10 @@
 //! 화면의 성공 표시는 서버가 결제 승인을 확인한 응답을 받은 뒤에만 보여 준다.
 
 use dioxus::prelude::*;
-use shared::{BroadcastResponse, ConfirmDonationRequest, DonationOrderResponse, DonationStatus, FailDonationRequest};
+use shared::{
+    BroadcastResponse, ConfirmDonationRequest, DONATION_MAX_AMOUNT, DONATION_MIN_AMOUNT, DonationOrderResponse,
+    DonationStatus, FailDonationRequest,
+};
 
 use crate::Route;
 use crate::api;
@@ -120,15 +123,15 @@ pub fn Donations(broadcast: BroadcastResponse) -> Element {
                             input {
                                 class: "inline-input",
                                 r#type: "number",
-                                min: 1000,
-                                max: 1000000,
+                                min: DONATION_MIN_AMOUNT,
+                                max: DONATION_MAX_AMOUNT,
                                 step: 1000,
                                 value: "{amount}",
                                 oninput: move |e| amount.set(e.value().parse().unwrap_or(0)),
                             }
                             button { class: "button", disabled: busy(), "{owner.username} 님에게 후원하기" }
                         }
-                        p { class: "meta", "1,000원 ~ 1,000,000원 · 테스트 결제라 실제 돈이 빠져나가지 않습니다." }
+                        p { class: "meta", {api::won(DONATION_MIN_AMOUNT)} " ~ " {api::won(DONATION_MAX_AMOUNT)} " · 테스트 결제라 실제 돈이 빠져나가지 않습니다." }
                         if let Some(e) = error() {
                             p { class: "error", "{e}" }
                         }

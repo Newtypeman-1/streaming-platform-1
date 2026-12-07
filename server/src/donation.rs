@@ -2,12 +2,11 @@
 
 use crate::payment::Payment;
 
-pub const MIN_AMOUNT: i64 = 1_000;
-pub const MAX_AMOUNT: i64 = 1_000_000;
+pub use shared::{DONATION_MAX_AMOUNT, DONATION_MIN_AMOUNT};
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DonationError {
-    #[error("후원 금액은 {MIN_AMOUNT}원 이상 {MAX_AMOUNT}원 이하여야 합니다.")]
+    #[error("후원 금액은 {DONATION_MIN_AMOUNT}원 이상 {DONATION_MAX_AMOUNT}원 이하여야 합니다.")]
     InvalidAmount,
     #[error("방송자가 없는 방송에는 후원할 수 없습니다.")]
     NoRecipient,
@@ -47,7 +46,7 @@ pub fn recipient_of(owner_id: Option<i64>, donor_id: i64) -> Result<i64, Donatio
 }
 
 pub fn validate_amount(amount: i64) -> Result<i64, DonationError> {
-    if !(MIN_AMOUNT..=MAX_AMOUNT).contains(&amount) {
+    if !(DONATION_MIN_AMOUNT..=DONATION_MAX_AMOUNT).contains(&amount) {
         return Err(DonationError::InvalidAmount);
     }
     Ok(amount)

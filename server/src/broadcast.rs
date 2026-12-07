@@ -1,6 +1,6 @@
 //! 방송 도메인 규칙.
 
-pub const TITLE_MAX_CHARS: usize = 100;
+pub use shared::TITLE_MAX_CHARS;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum BroadcastError {

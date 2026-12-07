@@ -3,6 +3,17 @@
 
 use serde::{Deserialize, Serialize};
 
+// 입력 제한. 서버가 검사하고, 화면은 같은 값으로 미리 막거나 안내한다.
+pub const USERNAME_MIN_CHARS: usize = 3;
+pub const USERNAME_MAX_CHARS: usize = 20;
+pub const PASSWORD_MIN_CHARS: usize = 8;
+pub const PASSWORD_MAX_CHARS: usize = 64;
+pub const TITLE_MAX_CHARS: usize = 100;
+pub const COMMENT_MAX_CHARS: usize = 500;
+/// 후원 금액(원)
+pub const DONATION_MIN_AMOUNT: i64 = 1_000;
+pub const DONATION_MAX_AMOUNT: i64 = 1_000_000;
+
 /// 방송 상태. 녹화 방송은 처음부터 끝까지 `Recorded`, 라이브는 `Live` → `Ended`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

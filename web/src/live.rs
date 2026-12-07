@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 use gloo_timers::future::TimeoutFuture;
-use shared::{BroadcastResponse, BroadcastStatus};
+use shared::{BroadcastResponse, BroadcastStatus, TITLE_MAX_CHARS};
 
 use crate::Route;
 use crate::api;
@@ -172,7 +172,7 @@ fn StudioScreen() -> Element {
                             "방송 제목"
                             input {
                                 value: "{title}",
-                                maxlength: 100,
+                                maxlength: TITLE_MAX_CHARS as i64,
                                 required: true,
                                 oninput: move |e| title.set(e.value()),
                             }
