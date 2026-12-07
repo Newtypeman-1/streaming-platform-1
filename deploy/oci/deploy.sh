@@ -2,7 +2,7 @@
 # 이 컴퓨터에서 빌드해 OCI VM 에 배포한다. 저장소 루트에서 실행:
 #   VM=nadri deploy/oci/deploy.sh
 # 준비물: Docker, dx(Dioxus CLI), gh(GitHub CLI, 데스크톱 설치 파일을 받을 때),
-#         ~/.ssh/config 의 VM 접속 이름(VM), VM 에 setup-vm.sh 실행과 /opt/nadri/.env 작성
+#         ~/.ssh/config 의 VM 접속 이름(VM), setup-vm.sh(K3s 설치) 실행과 VM 의 /opt/nadri/.env 작성
 # 환경변수:
 #   VM              ssh 접속 이름 (기본 nadri)
 #   DESKTOP_RELEASE 다운로드 페이지에 올릴 데스크톱 클라이언트 GitHub Release 태그 (예: desktop-v0.1.0).
@@ -33,27 +33,29 @@ if [ -n "${DESKTOP_RELEASE:-}" ]; then
   gh release download "$DESKTOP_RELEASE" --dir "$SITE/downloads" --pattern 'nadri-*' --pattern 'SHA256SUMS.txt'
 fi
 
-# 3. 설정·정적 파일 올리기 (설치 파일은 DESKTOP_RELEASE 를 줄 때만 바꾼다)
+# 3. K3s 배포 디렉터리(매니페스트·설정)와 정적 파일 올리기 (설치 파일은 DESKTOP_RELEASE 를 줄 때만 바꾼다)
 ssh "$VM" "mkdir -p $DEST/site/downloads"
-scp deploy/oci/compose.yml deploy/oci/Caddyfile mediamtx.yml "$VM:$DEST/"
+rsync -a --delete deploy/oci/k3s/ "$VM:$DEST/k3s/"
+scp -q deploy/oci/kustomization.yaml deploy/oci/Caddyfile mediamtx.yml "$VM:$DEST/"
 rsync -a --delete "$SITE/web/" "$VM:$DEST/site/web/"
 rsync -a --delete "$SITE/download/" "$VM:$DEST/site/download/"
 if [ -n "${DESKTOP_RELEASE:-}" ]; then
   rsync -a --delete "$SITE/downloads/" "$VM:$DEST/site/downloads/"
 fi
 
-# 4. 이미지 옮기고 실행 (바뀐 서비스만 다시 뜬다)
-docker save "nadri-server:$TAG" | gzip | ssh "$VM" 'gunzip | docker load'
-ssh "$VM" "cd $DEST && sed -i 's/^SERVER_TAG=.*/SERVER_TAG=$TAG/' .env && docker compose up -d && docker compose ps"
+# 4. 서버 이미지를 K3s 의 containerd 에 넣고 적용 (이미지·설정이 바뀐 Deployment 만 새 Pod 으로 교체된다)
+docker save "nadri-server:$TAG" | gzip | ssh "$VM" 'gunzip | sudo k3s ctr images import -' >/dev/null
+ssh "$VM" bash -s -- "$DEST" "$TAG" < deploy/oci/apply.sh
 
-# 5. 공개 주소로 상태 확인
+# 5. 이 VM 의 공인 IP 로 상태 확인 (DNS 를 옮기기 전에도 이 VM 을 확인한다)
 domain=$(ssh "$VM" "grep '^NADRI_DOMAIN=' $DEST/.env | cut -d= -f2")
+ip=$(ssh "$VM" "grep '^PUBLIC_IP=' $DEST/.env | cut -d= -f2")
 for _ in $(seq 30); do
-  if curl -fsS "https://$domain/api/health" -o /dev/null; then
-    echo "배포 완료: https://$domain (서버 $TAG)"
+  if curl -fsS --resolve "$domain:443:$ip" "https://$domain/api/health" -o /dev/null; then
+    echo "배포 완료: https://$domain ($ip, 서버 $TAG)"
     exit 0
   fi
   sleep 2
 done
-echo "https://$domain/api/health 가 응답하지 않습니다. ssh $VM 'cd $DEST && docker compose logs' 로 확인하세요."
+echo "https://$domain/api/health 가 $ip 에서 응답하지 않습니다. ssh $VM 'kubectl get pods; kubectl logs deploy/caddy' 로 확인하세요."
 exit 1

@@ -498,3 +498,9 @@
 - 작업: `verify.sh`·`replace-check.sh`·`load.sh` 가 `RESOLVE=<도메인>:443:<새 VM IP>` 를 받으면 도메인은 그대로 두고 요청만 그 VM 으로 보냄(curl `--resolve`, k6 컨테이너 `--add-host`, 인증서 지문도 그 IP 에서 읽음)
 - 이유: 공개 도메인이 아직 예전 VM 을 가리키는 동안 새 VM 을 같은 HTTPS 주소·인증서로 점검하고, 부하가 운영 중인 예전 VM 으로 가지 않게 하기 위함
 - 결과: A1 VM 에 `RESOLVE` 로 부하를 보냈을 때 예전 VM 의 Caddy 로그는 늘지 않고 새 VM 이 요청 228번을 처리함
+
+### 007-17 feat: OCI VM 배포를 K3s 로 전환
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-17)
+- 작업: `deploy.sh` 가 매니페스트·설정(`k3s/`, `kustomization.yaml`, `Caddyfile`, `mediamtx.yml`)을 VM 의 `/opt/nadri` 로 올리고, 서버 이미지를 K3s 의 containerd 에 넣은 뒤 `apply.sh` 로 적용함. 마지막 상태 확인은 DNS 와 상관없이 `.env` 의 공인 IP 로 함. Docker Compose 구성(`compose.yml`)과 `.env` 의 `SERVER_TAG` 를 없앰
+- 이유: 7단계부터 VM 의 서비스를 K3s 에서 운영하기 위함. 서버 이미지 태그는 이제 kustomization 이 정함
+- 결과: A1 VM 에 배포 완료, `RESOLVE` 로 새 VM 을 점검해 `verify.sh` 노드·HTTPS·웹 앱·다운로드·readinessProbe·요청 분산·HPA 항목 통과
