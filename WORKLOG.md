@@ -516,3 +516,9 @@
 - 작업: `live-check.sh` 가 `CA_FILE` 이 있을 때만 ffmpeg 에 `SSL_CERT_FILE` 을 넘김
 - 이유: `CA_FILE` 이 없으면 `SSL_CERT_FILE` 을 빈 값으로 넘겨, OpenSSL 이 믿을 인증서가 하나도 없어 공개 주소의 Let's Encrypt 인증서도 확인에 실패했음(`certificate verify failed`)
 - 결과: `https://nadri.me` 에서 ffmpeg WHIP 송출 40초 유지·방송 live, 송출을 멈추면 자동 ended
+
+### 007-20 feat: 라이브 확인이 끝나면 확인용 방송 삭제
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-20)
+- 작업: `live-check.sh` 가 마지막에 확인용 방송을 지우고, 지운 뒤 조회가 404 인지 점검
+- 이유: 운영 중인 공개 주소에서 확인하면 "송출 확인" 방송이 공개 방송 목록에 남았음
+- 결과: `https://nadri.me` 에서 `live-check.sh` 4개 항목 통과, 확인 후 방송 목록은 기존 방송 3개 그대로

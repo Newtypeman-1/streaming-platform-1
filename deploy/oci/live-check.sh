@@ -41,4 +41,8 @@ kill "$FFMPEG" 2>/dev/null; wait "$FFMPEG" 2>/dev/null; FFMPEG=
 for _ in $(seq 24); do [ "$(status_of "$id")" = ended ] && break; sleep 5; done
 check "송출을 멈추면 자동 종료" ended "$(status_of "$id")"
 
+# 공개 방송 목록에 남지 않게 확인용 방송을 지운다
+api -X DELETE -o /dev/null "$BASE/api/broadcasts/$id"
+check "확인용 방송 정리(지운 뒤 조회)" 404 "$(api -o /dev/null -w '%{http_code}' "$BASE/api/broadcasts/$id")"
+
 exit $failed
