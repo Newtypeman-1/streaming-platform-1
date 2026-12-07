@@ -11,7 +11,7 @@
 | 라이브 | 브라우저 WebRTC (WHIP 송출 / WHEP 시청), MediaMTX 1.21 |
 | 결제 | 토스페이먼츠 주문서형 결제(SDK v2)·결제 API (테스트 키) |
 | 배포(로컬) | Docker 이미지, kind(Kubernetes), HPA + metrics-server |
-| 배포(클라우드) | OCI Always Free VM(Ubuntu), Caddy(HTTPS, Let's Encrypt) — 6단계 Docker Compose, 7단계부터 K3s |
+| 배포(클라우드) | OCI Always Free VM(Ubuntu), Caddy(HTTPS, Let's Encrypt). 6단계는 Docker Compose, 7단계부터 K3s |
 | 배포(K3s) | OCI A1 VM(arm64) 단일 노드 K3s v1.37.2, HPA(autoscaling/v2) + Metrics Server, kustomize, Caddy(hostPort) |
 | 데스크톱 | Dioxus 0.7 desktop (WebView), dx bundle(dmg·NSIS), GitHub Actions |
 | 부하 | k6 (Docker) |
@@ -368,7 +368,7 @@
 | --- | --- |
 | 홈 리전 | 일본 동부(도쿄), `ap-tokyo-1` |
 | 확인한 잔여 한도 | Compute A1 코어·메모리: 서비스 한도 "동적", 사용량 0 (계정에 다른 A1 인스턴스 없음) |
-| Shape | `VM.Standard.E2.1.Micro` (AMD, x86_64, 1/8 OCPU, 메모리 1GB) — Always Free |
+| Shape | `VM.Standard.E2.1.Micro` (AMD, x86_64, 1/8 OCPU, 메모리 1GB), Always Free |
 | 이미지 | Canonical Ubuntu 24.04 (x86_64) |
 | 공인 IP | `129.203.181.147` |
 | 부트 볼륨 | 기본 크기(약 47GB) |
@@ -464,13 +464,13 @@ NADRI_SERVER_URL=http://localhost:8000 cargo run -p desktop
 cargo test -p desktop
 ```
 
-접속할 서버는 실행할 때의 `NADRI_SERVER_URL` → 빌드할 때의 `NADRI_SERVER_URL` → `https://nadri.me` 순으로 정합니다. 설치 파일은 `desktop/`에서 `dx bundle --platform desktop --release`로 이 컴퓨터용을 만들 수 있습니다(`target/dx/nadri/bundle/`).
+접속할 서버는 실행할 때의 `NADRI_SERVER_URL`, 빌드할 때의 `NADRI_SERVER_URL`, `https://nadri.me` 순으로 먼저 있는 값을 씁니다. 설치 파일은 `desktop/`에서 `dx bundle --platform desktop --release`로 이 컴퓨터용을 만들 수 있습니다(`target/dx/nadri/bundle/`).
 
 ## 7단계: OCI VM 의 단일 노드 K3s 와 자동 확장
 
 5단계의 자동 확장(HPA)을 6단계의 OCI 배포에 옮깁니다. VM 한 대에 단일 노드 K3s를 두고 서비스 전체(PostgreSQL · MediaMTX · API 서버 · Caddy)를 띄우며, 부하에 따라 API 서버 Pod 수를 자동으로 늘리고 줄입니다. 공개 도메인(`https://nadri.me`)과 Windows·macOS 클라이언트는 같은 주소를 그대로 씁니다.
 
-**운영 VM 이전:** 공개 주소는 이제 OCI A1 VM(arm64, 1 OCPU·6GB)의 K3s 에서 운영합니다. 6단계 VM(`VM.Standard.E2.1.Micro`, 1/8 OCPU·메모리 1GB)에 먼저 K3s 를 설치해 봤지만, K3s 하나만으로 메모리가 부족해 스왑을 계속 읽고 쓰고(초당 약 5MB) 기본 보장 CPU 를 넘어 CPU 시간의 35~75% 를 빼앗기면서 K3s 내부 저장소 쓰기가 실패해(`Transaction commit failed`) K3s 가 반복해서 종료됐습니다. 그래서 A1 VM 을 새로 만들어 데이터를 옮기고 DNS 를 바꿨습니다(아래 "OCI VM 이전"). 매니페스트와 점검 도구는 VM 과 같은 K3s 를 이 컴퓨터의 Docker 컨테이너로 띄운 **로컬 연습 클러스터**에서 먼저 확인했습니다.
+**운영 VM 이전:** 공개 주소는 이제 OCI A1 VM(arm64, 1 OCPU·6GB)의 K3s 에서 운영합니다. 6단계 VM(`VM.Standard.E2.1.Micro`, 1/8 OCPU·메모리 1GB)에 먼저 K3s 를 설치해 봤습니다. K3s 하나만으로 메모리가 부족해 스왑을 초당 약 5MB 씩 계속 읽고 썼습니다. 기본 보장 CPU 를 넘어선 탓에 CPU 시간의 35~75% 를 빼앗겼습니다. 그 결과 K3s 내부 저장소 쓰기가 실패하고(`Transaction commit failed`) K3s 가 반복해서 종료됐습니다. 그래서 A1 VM 을 새로 만들어 데이터를 옮기고 DNS 를 바꿨습니다(아래 "OCI VM 이전"). 매니페스트와 점검 도구는 VM 과 같은 K3s 를 이 컴퓨터의 Docker 컨테이너로 띄운 **로컬 연습 클러스터**에서 먼저 확인했습니다.
 
 ### 구현 범위
 
@@ -537,7 +537,7 @@ cargo test -p desktop
 | MediaMTX · Caddy | 50m + 50m | 64Mi + 64Mi | A1 대기 중 각각 5m·21Mi, 1m·16Mi |
 | **서버 Pod 1개** | **요청 100m · 제한 250m** | **요청 64Mi · 제한 256Mi** | A1 대기 중 1m·21~40Mi |
 
-운영 VM 은 `VM.Standard.A1.Flex` **1 OCPU(1코어) · 메모리 6GB** 입니다. (2 OCPU·12GB 로 늘리려 했으나 도쿄 리전 재고 부족(Out of host capacity)으로 바꾸지 못했습니다.)
+운영 VM 은 `VM.Standard.A1.Flex` **1 OCPU(1코어) · 메모리 6GB** 입니다. 2 OCPU·12GB 로 늘리려 했지만 도쿄 리전 재고 부족(Out of host capacity)으로 바꾸지 못했습니다.
 
 - 할당 가능 CPU = 1000m − 200m = **800m**, 서버 외 요청량 400m 를 빼면 **400m** 가 남습니다. 서버 Pod 요청량이 100m 라 **최대 4개**까지 들어갑니다.
 - 메모리는 6GB 에서 K3s·OS 몫(1GB)과 서버 외 요청량(약 400Mi)을 빼도 4GB 넘게 남아 제약이 되지 않습니다(최대 4개일 때 서버 요청 합 256Mi).
@@ -558,7 +558,7 @@ cargo test -p desktop
 
 | 항목 | 내용 |
 | --- | --- |
-| Shape | `VM.Standard.A1.Flex` (Ampere, arm64, 1 OCPU, 메모리 6GB) — Always Free |
+| Shape | `VM.Standard.A1.Flex` (Ampere, arm64, 1 OCPU, 메모리 6GB), Always Free |
 | 이미지 | Canonical Ubuntu 24.04 (aarch64) |
 | 공인 IP | `161.33.183.236` |
 | K3s | v1.37.2+k3s1, 노드 1대 (작업 전후 `kubectl get nodes` 1대) |
@@ -602,7 +602,7 @@ cargo test -p desktop
 - `replace-check.sh` 10개 항목 통과(이전 전 빈 DB): 서버 Pod 순차 교체 중 방송 목록 요청 35번이 모두 200, 서버 Pod 을 모두 바꾸고 DB·Caddy Pod 을 지운 뒤에도 같은 HTTPS 주소에서 로그인 세션·방송 상태·목록·댓글·영상·후원 주문·인증서가 그대로
 - 이전한 데이터: 같은 HTTPS 주소에서 방송 목록(방송 1~3)·녹화 영상(206)·설치 파일(200)이 그대로
 - `live-check.sh` 4개 항목 통과: ffmpeg WHIP 송출 40초 유지·방송 live, 송출을 멈추면 자동 ended, 확인용 방송 삭제
-- 부하(`scale-check.sh`, DNS 이전 전 `RESOLVE` 로 A1 에): 이 컴퓨터(서울)에서 가상 사용자 30명이 쉬지 않고 방송 목록 → 상세·댓글을 4분 동안 반복. 요청 114,366번(초당 약 476번), 실패 0, 응답 p95 89ms
+- 부하(`scale-check.sh`, DNS 이전 전 `RESOLVE` 로 A1 에): 이 컴퓨터(서울)에서 가상 사용자 30명이 쉬지 않고 방송 목록, 상세·댓글 조회를 4분 동안 반복. 요청 114,366번(초당 약 476번), 실패 0, 응답 p95 89ms
 
 | 시각 | 단계 | HPA CPU(목표 50%) | Pod 수 |
 | --- | --- | --- | --- |
@@ -660,11 +660,11 @@ cargo test -p desktop
 환경: macOS(arm64) Docker Desktop, K3s v1.37.2 컨테이너 1개(노드 1대), 서버 이미지 arm64
 
 - `kubectl get nodes`: 노드 1대(작업 전후 같음)
-- `verify.sh` 11개 항목 통과: 노드 1대, HTTPS 상태 확인·웹 앱·다운로드 페이지 200, readinessProbe, HTTPS 요청 40번이 준비된 서버 Pod 2개에 모두 나뉨, HPA `Deployment/nadri-server 2~4 cpu 50%`, HPA 가 CPU 사용률을 읽음, replicas 없음, 할당 가능 CPU 10 → 9700m, 최대 4개까지 들어감
+- `verify.sh` 11개 항목 통과: 노드 1대, HTTPS 상태 확인·웹 앱·다운로드 페이지 200, readinessProbe, HTTPS 요청 40번이 준비된 서버 Pod 2개에 모두 나뉨, HPA `Deployment/nadri-server 2~4 cpu 50%`, HPA 가 CPU 사용률을 읽음, replicas 없음, 할당 가능 CPU 10 에서 9700m 으로 줄어듦, 최대 4개까지 들어감
 - `kubectl top pods`: 대기 중 서버 Pod 각각 CPU 1m·메모리 3Mi, PostgreSQL 12m·33Mi, Caddy 1m·18Mi
 - `replace-check.sh` 10개 항목 통과: 서버 Pod 순차 교체 중 방송 목록 요청 약 70번이 모두 200, 서버 Pod 을 모두 바꾸고 DB·Caddy Pod 을 지운 뒤에도 같은 HTTPS 주소에서 로그인 세션·녹화 방송(recorded)·종료한 라이브(ended)·방송 목록·댓글·업로드 영상(같은 해시)·후원 주문·인증서(같은 지문)가 그대로
 - `live-check.sh` 3개 항목 통과: ffmpeg WHIP 송출 40초 유지·방송 live, 송출을 멈추면 자동으로 ended
-- 부하(`scale-check.sh`): 가상 사용자 30명이 쉬지 않고 방송 목록 → 상세·댓글을 4분 동안 반복. 요청 807,663번(초당 약 3,365번), 실패 0, 응답 p95 16.6ms
+- 부하(`scale-check.sh`): 가상 사용자 30명이 쉬지 않고 방송 목록, 상세·댓글 조회를 4분 동안 반복. 요청 807,663번(초당 약 3,365번), 실패 0, 응답 p95 16.6ms
 
 | 시각 | 단계 | HPA CPU(목표 50%) | Pod 수 |
 | --- | --- | --- | --- |
@@ -1041,7 +1041,7 @@ docker exec nadri-1-postgres psql -U streaming -d streaming \
 
 1. `viewer1` 창의 방송 상세에서 **5,000원**을 고르고 **owner1 님에게 후원하기**를 누릅니다.
 2. 그 자리에 주문서(결제수단·약관)가 열립니다. 결제수단(예: **퀵계좌이체**)을 고르고 **결제하기**를 누른 뒤 결제창 안내대로 진행합니다. 테스트 결제라 실제 돈은 빠져나가지 않습니다.
-3. "결제 승인을 확인하는 중..." 뒤에 **후원 완료** — "owner1 님에게 5,000원을 후원했습니다."가 나옵니다. 서버가 결제 서비스 승인까지 확인한 뒤에만 이 화면이 나옵니다.
+3. "결제 승인을 확인하는 중..." 뒤에 **후원 완료** 화면과 "owner1 님에게 5,000원을 후원했습니다."가 나옵니다. 서버가 결제 서비스 승인까지 확인한 뒤에만 이 화면이 나옵니다.
 4. **방송으로 돌아가기**를 누르면 "후원 5,000원 · 1건"과 내역에 `viewer1 5,000원`이 보입니다. `owner1` 창과 비로그인 창에서도 같은 합계가 보입니다. `owner1` 창에는 후원 버튼이 없습니다.
 5. 상태 확인: 그 주문이 `done`이고 `payment_key`, `approved_at`이 있습니다. 토스페이먼츠 개발자센터의 테스트 결제 내역에도 같은 주문번호가 있습니다.
 6. 성공 화면 주소를 새로고침해도 "후원 완료"가 다시 나오고 합계는 그대로 5,000원입니다(승인을 다시 요청하지 않음).
@@ -1055,7 +1055,7 @@ docker exec nadri-1-postgres psql -U streaming -d streaming \
 ### C. 테스트 결제 실패
 
 1. **결제 서비스가 승인을 거절하는 경우**: `.env`에 `TOSS_TEST_CODE=INVALID_REJECT_CARD`를 넣고 API 서버를 다시 실행합니다. 서버 로그에 "결제 승인 요청에 테스트 코드 ... 를 붙입니다"가 나옵니다.
-   - 후원하고 결제창을 끝까지 진행하면 **후원을 확정하지 못했습니다** — "결제가 승인되지 않았습니다: ..."가 나옵니다. 합계는 그대로이고, 상태 확인에서 `failed`와 거절 사유가 보입니다.
+   - 후원하고 결제창을 끝까지 진행하면 **후원을 확정하지 못했습니다** 화면과 "결제가 승인되지 않았습니다: ..."가 나옵니다. 합계는 그대로이고, 상태 확인에서 `failed`와 거절 사유가 보입니다.
    - 확인이 끝나면 `TOSS_TEST_CODE=`로 비우고 서버를 다시 실행합니다.
 2. **화면의 성공 표시만 흉내 내는 경우**: 결제창을 거치지 않고 성공 화면 주소를 직접 엽니다. 서버가 결제 서비스에 승인을 요청하고 결제 서비스가 거절하므로 확정되지 않습니다.
    ```bash
@@ -1102,7 +1102,7 @@ for i in $(seq 1 10); do curl -s -o /dev/null -D - http://localhost:8000/api/hea
 
 ### B. 확인용 로그인·방송·댓글 만들기
 
-웹(http://localhost:3300)에서 회원가입하고 영상 방송을 하나 등록한 뒤 댓글을 하나 씁니다. 브라우저 개발자 도구 → 애플리케이션 → 쿠키에서 `nadri_session` 값을 복사하고, 방송 상세 주소의 id를 확인합니다. `curl`로 할 수도 있습니다.
+웹(http://localhost:3300)에서 회원가입하고 영상 방송을 하나 등록한 뒤 댓글을 하나 씁니다. 브라우저 개발자 도구의 애플리케이션 탭, 쿠키 항목에서 `nadri_session` 값을 복사하고, 방송 상세 주소의 id를 확인합니다. `curl`로 할 수도 있습니다.
 
 ```bash
 curl -s -c cookie.txt -o /dev/null -H 'content-type: application/json' \
@@ -1209,7 +1209,7 @@ curl -sI http://<도메인>/
 2. `/api/health`가 `HTTP/2 200`인지 봅니다.
 3. HTTP 주소가 `308`으로 `https://`로 넘어가는지 봅니다.
 4. 브라우저 주소창의 자물쇠에서 인증서 발급자가 Let's Encrypt인지 확인합니다.
-5. 웹에서 가입·로그인 → 녹화 방송 업로드·재생 → 댓글 → 테스트 결제 후원이 그대로 되는지 확인합니다.
+5. 웹에서 가입·로그인, 녹화 방송 업로드·재생, 댓글, 테스트 결제 후원이 그대로 되는지 확인합니다.
 
 ### B. 데스크톱 클라이언트 (Windows, macOS 각각)
 
@@ -1217,7 +1217,7 @@ curl -sI http://<도메인>/
 2. 페이지의 설치 방법대로 설치하고 실행합니다(첫 실행 경고는 페이지 안내대로 허용).
 3. 앱 위쪽에 서버 주소(`https://<도메인>`)가 보이고 방송 목록이 나오는지 확인합니다.
 4. 녹화 방송을 골라 재생되는지 확인합니다.
-5. 웹(휴대폰 또는 PC 브라우저)에서 라이브를 시작한 뒤 앱에서 **새로고침** → **LIVE** 방송을 골라 재생되는지 확인합니다.
+5. 웹(휴대폰 또는 PC 브라우저)에서 라이브를 시작합니다. 앱에서 **새로고침**을 누르고 **LIVE** 방송을 골라 재생되는지 확인합니다.
 
 ### 확인한 결과
 
@@ -1230,7 +1230,7 @@ curl -sI http://<도메인>/
   - 설치 파일 3개와 체크섬 `200`
 - 가입 `201`(쿠키에 `Secure`), 녹화 영상 업로드 `201`, 영상 Range 요청 `206`, 댓글 `201`
 - 다른 계정의 후원 주문 `201`(테스트 키, `pending`). 자기 방송 후원은 `400`으로 막힘
-- ffmpeg로 WHIP 라이브 송출 → MediaMTX에 `publishing to path 'live/2'`
+- ffmpeg로 WHIP 라이브를 송출하면 MediaMTX 로그에 `publishing to path 'live/2'`
 - 웹 앱 목록에 라이브·녹화 방송이 표시됨
 
 **데스크톱 클라이언트**
@@ -1243,7 +1243,7 @@ curl -sI http://<도메인>/
 
 - 첫 번째 macOS 줄은 명령줄로 받은 파일이라 브라우저 다운로드에 붙는 격리 표시(Gatekeeper 첫 실행 확인)를 거치지 않았습니다.
 - 두 번째 macOS 줄과 Windows 줄은 사용자가 각 컴퓨터의 브라우저로 공개 링크에서 직접 받아 설치하고 확인한 결과입니다.
-- 휴대폰 브라우저에서 `https://nadri.me`로 라이브 송출 화면을 열어 전면 ↔ 후면 카메라 전환을 확인했습니다(사용자 확인). 처음 확인 때는 후면 전환이 "다른 앱이 카메라·마이크를 쓰고 있습니다"로 실패해 006-13에서 고쳤습니다.
+- 휴대폰 브라우저에서 `https://nadri.me`로 라이브 송출 화면을 열어 전면·후면 카메라 전환을 확인했습니다(사용자 확인). 처음 확인 때는 후면 전환이 "다른 앱이 카메라·마이크를 쓰고 있습니다"로 실패해 006-13에서 고쳤습니다.
 - 다운로드 페이지는 접속한 컴퓨터에 맞는 파일 하나를 강조합니다. Apple Silicon Mac의 Chrome에서 Apple Silicon 카드만 강조되는 것을 확인했습니다.
 
 ### 문제 해결
