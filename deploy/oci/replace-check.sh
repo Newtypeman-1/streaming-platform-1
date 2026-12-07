@@ -8,7 +8,8 @@
 set -uo pipefail
 
 BASE=${1:?사용법: deploy/oci/replace-check.sh <https://도메인>}
-CURL=(curl -s ${CA_FILE:+--cacert "$CA_FILE"})
+# DNS 를 옮기기 전 새 VM 을 점검할 때는 RESOLVE=<도메인>:443:<새 VM IP> 로 그 VM 에 보낸다(curl --resolve)
+CURL=(curl -s ${CA_FILE:+--cacert "$CA_FILE"} ${RESOLVE:+--resolve "$RESOLVE"})
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 failed=0
@@ -24,6 +25,7 @@ certificate() { # 이 주소가 내는 인증서의 지문
   [ "$port" = "$host" ] && port=443
   # *.localhost 는 이 컴퓨터(로컬 연습 클러스터)
   [[ $name == *localhost ]] && host=127.0.0.1:$port || host=$name:$port
+  [ -n "${RESOLVE:-}" ] && host=${RESOLVE##*:}:$port
   echo | openssl s_client -connect "$host" -servername "$name" 2>/dev/null \
     | openssl x509 -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2
 }

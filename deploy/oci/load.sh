@@ -11,6 +11,8 @@ BASE=${1:?사용법: deploy/oci/load.sh <https://도메인>}
 host=${BASE#https://}; host=${host%%[:/]*}
 args=()
 [[ $host == *localhost ]] && args+=(--add-host "$host:host-gateway")
+# DNS 를 옮기기 전 새 VM 에 보낼 때: RESOLVE=<도메인>:443:<새 VM IP>
+[ -n "${RESOLVE:-}" ] && args+=(--add-host "$host:${RESOLVE##*:}")
 # k6 는 Go 프로그램이라 SSL_CERT_FILE 의 인증서를 믿는다
 [ -n "${CA_FILE:-}" ] && args+=(-v "$CA_FILE:/ca.crt:ro" -e SSL_CERT_FILE=/ca.crt)
 

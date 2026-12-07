@@ -492,3 +492,9 @@
 - 작업: `setup-vm.sh` 를 이 컴퓨터에서 실행하는 방식으로 바꾸고, Docker 대신 K3s v1.37.2 를 설치함(`k3s-config.yaml` 을 올려 `/etc/rancher/k3s/config.yaml` 로 둠). VM 안 iptables 에 80·443·8189 와 K3s Pod 대역(10.42.0.0/16) 허용을 거절 규칙 앞에 넣고 저장 파일에도 남김. 데이터·배포 디렉터리 생성. K3s API 를 SSH 터널로 이 컴퓨터의 kubectl 에 잇는 `kubeconfig.sh` 추가
 - 이유: OCI Ubuntu 이미지의 iptables 가 INPUT·FORWARD 끝에서 나머지를 모두 거절해 Pod 와 노드 사이, hostPort 로 들어온 요청이 막히고, K3s API 포트(6443)는 VM 밖으로 열지 않기 위함
 - 결과: OCI A1 VM(arm64, 1 OCPU·6GB, Ubuntu 24.04)에서 노드가 약 30초 만에 Ready, Metrics Server 동작, `verify.sh` 노드 수 1
+
+### 007-16 feat: DNS 를 옮기기 전에 새 VM 을 점검
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-16)
+- 작업: `verify.sh`·`replace-check.sh`·`load.sh` 가 `RESOLVE=<도메인>:443:<새 VM IP>` 를 받으면 도메인은 그대로 두고 요청만 그 VM 으로 보냄(curl `--resolve`, k6 컨테이너 `--add-host`, 인증서 지문도 그 IP 에서 읽음)
+- 이유: 공개 도메인이 아직 예전 VM 을 가리키는 동안 새 VM 을 같은 HTTPS 주소·인증서로 점검하고, 부하가 운영 중인 예전 VM 으로 가지 않게 하기 위함
+- 결과: A1 VM 에 `RESOLVE` 로 부하를 보냈을 때 예전 VM 의 Caddy 로그는 늘지 않고 새 VM 이 요청 228번을 처리함

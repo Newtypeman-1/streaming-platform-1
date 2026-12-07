@@ -12,7 +12,8 @@ check() { # 이름 기대값 실제값
 }
 
 # 로컬 연습 클러스터는 Caddy 내부 인증서를 쓰므로 CA_FILE=target/oci-local/caddy-root.crt 로 그 루트 인증서를 믿게 한다
-CURL=(curl -s ${CA_FILE:+--cacert "$CA_FILE"})
+# DNS 를 옮기기 전 새 VM 을 점검할 때는 RESOLVE=<도메인>:443:<새 VM IP> 로 그 VM 에 보낸다(curl --resolve)
+CURL=(curl -s ${CA_FILE:+--cacert "$CA_FILE"} ${RESOLVE:+--resolve "$RESOLVE"})
 status() { "${CURL[@]}" -o /dev/null -w '%{http_code}' "$@"; }
 
 echo "[$BASE]"
