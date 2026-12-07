@@ -486,3 +486,9 @@
 - 작업: README 에 7단계 구현 범위, 구성도, 상태를 두는 곳, 최대 Pod 수 산정 근거(A1.Flex 2 OCPU·12GB 기준), 단일 VM 장애의 영향, 로컬 연습 클러스터 재현 절차, 부하 조건과 전·중·후 결과를 추가하고, 메모리 1GB VM 에서 K3s 가 유지되지 않아 OCI VM 적용을 VM 교체 뒤로 미룬 사정을 적음
 - 이유: 다른 사람이 같은 순서로 재현하고, 최대 Pod 수를 왜 4개로 정했는지와 VM 한 대 구성의 한계를 알 수 있게 하기 위함
 - 결과: 문서만 변경. 로컬 K3s 에서 `verify.sh` 11개·`replace-check.sh` 10개·`live-check.sh` 3개 항목 통과, 부하 중 Pod 2 → 4개, 부하 종료 5분 44초 뒤 2개. 서버 테스트 141개 통과
+
+### 007-15 feat: OCI VM 에 단일 노드 K3s 설치
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-15)
+- 작업: `setup-vm.sh` 를 이 컴퓨터에서 실행하는 방식으로 바꾸고, Docker 대신 K3s v1.37.2 를 설치함(`k3s-config.yaml` 을 올려 `/etc/rancher/k3s/config.yaml` 로 둠). VM 안 iptables 에 80·443·8189 와 K3s Pod 대역(10.42.0.0/16) 허용을 거절 규칙 앞에 넣고 저장 파일에도 남김. 데이터·배포 디렉터리 생성. K3s API 를 SSH 터널로 이 컴퓨터의 kubectl 에 잇는 `kubeconfig.sh` 추가
+- 이유: OCI Ubuntu 이미지의 iptables 가 INPUT·FORWARD 끝에서 나머지를 모두 거절해 Pod 와 노드 사이, hostPort 로 들어온 요청이 막히고, K3s API 포트(6443)는 VM 밖으로 열지 않기 위함
+- 결과: OCI A1 VM(arm64, 1 OCPU·6GB, Ubuntu 24.04)에서 노드가 약 30초 만에 Ready, Metrics Server 동작, `verify.sh` 노드 수 1
