@@ -50,7 +50,7 @@ async fn start(
     }
     .insert(&state.db)
     .await?;
-    let location = format!("/api/broadcasts/{}", model.id);
+    let location = shared::broadcast_url(model.id);
     let body = StartLiveResponse { broadcast: to_response(model, Some(user)), stream_key };
     Ok((StatusCode::CREATED, [(header::LOCATION, location)], Json(body)).into_response())
 }

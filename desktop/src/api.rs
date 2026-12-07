@@ -33,7 +33,7 @@ impl Api {
 
     /// 방송 목록 (최신순)
     pub async fn broadcasts(&self) -> Result<Vec<BroadcastResponse>, String> {
-        parse(self.send(self.http.get(format!("{}/api/broadcasts", self.base))).await?).await
+        parse(self.send(self.http.get(format!("{}{}", self.base, shared::BROADCASTS_URL))).await?).await
     }
 
     /// 라이브 시청(WHEP): 웹뷰가 만든 SDP offer 를 서버로 보내고 answer 를 받는다.

@@ -88,7 +88,7 @@ async fn register(
         tracing::warn!("업로드 실패 후 영상 정리 실패 ({key}): {e}");
     }
     let created = result?;
-    let location = format!("/api/broadcasts/{}", created.id);
+    let location = shared::broadcast_url(created.id);
     Ok((StatusCode::CREATED, [(header::LOCATION, location)], Json(to_response(created, Some(user)))).into_response())
 }
 

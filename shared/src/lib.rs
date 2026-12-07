@@ -113,6 +113,23 @@ pub struct ErrorResponse {
     pub detail: String,
 }
 
+/// 방송 목록(GET, 누구나) · 녹화 방송 등록(POST, 로그인)
+pub const BROADCASTS_URL: &str = "/api/broadcasts";
+
+/// 라이브 시작(POST). 로그인해 있어야 한다.
+pub const LIVE_START_URL: &str = "/api/broadcasts/live";
+
+/// 방송 상세(GET, 누구나) · 수정(PATCH) · 삭제(DELETE). 수정·삭제는 소유자만.
+pub fn broadcast_url(id: i64) -> String {
+    format!("{BROADCASTS_URL}/{id}")
+}
+
+pub const SIGNUP_URL: &str = "/api/auth/signup";
+pub const LOGIN_URL: &str = "/api/auth/login";
+pub const LOGOUT_URL: &str = "/api/auth/logout";
+/// 로그인한 사용자. 로그인하지 않았으면 401.
+pub const ME_URL: &str = "/api/auth/me";
+
 pub fn video_url(id: i64) -> String {
     format!("/api/broadcasts/{id}/video")
 }
@@ -242,3 +259,13 @@ pub fn donation_fail_url(order_id: &str) -> String {
 
 /// 결제 서비스가 보내는 결제 상태 변경 통지(웹훅)
 pub const PAYMENT_WEBHOOK_URL: &str = "/api/payments/webhook";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 방송_주소는_목록_주소_아래_id() {
+        assert_eq!(broadcast_url(3), "/api/broadcasts/3");
+    }
+}
