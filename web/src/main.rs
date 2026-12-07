@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 
 mod api;
 mod auth;
+mod browser;
 mod comments;
 mod donations;
 mod live;

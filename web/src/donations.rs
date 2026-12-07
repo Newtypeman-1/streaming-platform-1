@@ -10,6 +10,7 @@ use shared::{
 use crate::Route;
 use crate::api;
 use crate::auth::{Session, use_session};
+use crate::browser::js;
 
 const PRESETS: [i64; 4] = [1_000, 5_000, 10_000, 50_000];
 
@@ -28,8 +29,9 @@ pub fn Donations(broadcast: BroadcastResponse) -> Element {
     use_effect(move || {
         let Some(order) = checkout() else { return };
         spawn(async move {
-            if let Some(failure) = call_payment(&format!("render({}, {})", js(&order.client_key), js(&order))).await {
-                end_checkout(&order, failure, checkout, error).await;
+            match call_payment(&format!("render({}, {})", js(&order.client_key), js(&order))).await {
+                Ok(serde_json::Value::Null) => {}
+                other => end_checkout(&order, failure_of(other), checkout, error).await,
             }
         });
     });
@@ -50,7 +52,7 @@ pub fn Donations(broadcast: BroadcastResponse) -> Element {
         let Some(order) = checkout() else { return };
         busy.set(true);
         error.set(None);
-        match document::eval(&format!("return await window.payment.request({});", js(&order))).await {
+        match call_payment(&format!("request({})", js(&order))).await {
             Ok(serde_json::Value::Null) => {}
             Ok(v) if v["notice"].is_string() => error.set(v["notice"].as_str().map(str::to_string)),
             other => end_checkout(&order, failure_of(other), checkout, error).await,
@@ -149,16 +151,9 @@ pub fn Donations(broadcast: BroadcastResponse) -> Element {
     }
 }
 
-fn js<T: serde::Serialize>(value: &T) -> String {
-    serde_json::to_string(value).unwrap()
-}
-
-/// `window.payment` 의 함수를 부른다. 실패하면 그 코드·메시지
-async fn call_payment(call: &str) -> Option<FailDonationRequest> {
-    match document::eval(&format!("return await window.payment.{call};")).await {
-        Ok(serde_json::Value::Null) => None,
-        other => Some(failure_of(other)),
-    }
+/// `window.payment` 의 함수를 부르고 돌려준 값을 받는다. 성공하면 null
+async fn call_payment(call: &str) -> Result<serde_json::Value, document::EvalError> {
+    document::eval(&format!("return await window.payment.{call};")).await
 }
 
 fn failure_of(result: Result<serde_json::Value, document::EvalError>) -> FailDonationRequest {

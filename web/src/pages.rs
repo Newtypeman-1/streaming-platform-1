@@ -7,7 +7,8 @@ use shared::{BroadcastResponse, BroadcastStatus, TITLE_MAX_CHARS};
 use crate::Route;
 use crate::api;
 use crate::auth::{RequireLogin, use_session};
-use crate::comments::{Comments, confirm};
+use crate::browser::confirm;
+use crate::comments::Comments;
 use crate::donations::Donations;
 use crate::live::LivePlayer;
 

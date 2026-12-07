@@ -7,13 +7,10 @@ use shared::{COMMENT_MAX_CHARS, CommentResponse};
 use crate::Route;
 use crate::api;
 use crate::auth::{Session, use_session};
+use crate::browser::confirm;
 
 /// 라이브 중 새 댓글을 불러오는 주기
 const POLL_MS: u32 = 3000;
-
-pub fn confirm(message: &str) -> bool {
-    web_sys::window().and_then(|w| w.confirm_with_message(message).ok()).unwrap_or(false)
-}
 
 /// `live` 이면 주기적으로 목록을 다시 불러온다. 방송이 바뀌거나 라이브가 끝나면 부모가 key 로 새로 띄운다.
 #[component]

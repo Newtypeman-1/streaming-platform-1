@@ -7,11 +7,7 @@ use shared::{BroadcastResponse, BroadcastStatus, TITLE_MAX_CHARS};
 use crate::Route;
 use crate::api;
 use crate::auth::RequireLogin;
-
-/// JS 문자열 리터럴로 안전하게 넣는다
-fn js_str(s: &str) -> String {
-    serde_json::to_string(s).expect("문자열 직렬화는 실패하지 않는다")
-}
+use crate::browser::js;
 
 /// live.js 함수를 부르고, JS 에서 던진 오류는 메시지로 돌려준다.
 async fn call_js(code: &str) -> Result<(), String> {
@@ -70,7 +66,7 @@ fn StudioScreen() -> Element {
     let turn_on_camera = move |use_front: bool| async move {
         error.set(None);
         let facing = if use_front { "user" } else { "environment" };
-        match call_js(&format!("await window.live.startPreview({}, {})", js_str(STUDIO_VIDEO_ID), js_str(facing))).await {
+        match call_js(&format!("await window.live.startPreview({}, {})", js(STUDIO_VIDEO_ID), js(facing))).await {
             Ok(()) => {
                 front.set(use_front);
                 studio.set(Studio::Preview);
@@ -110,9 +106,9 @@ fn StudioScreen() -> Element {
 
         let code = format!(
             "await window.live.publish({}, {}, {}, send)",
-            js_str(&shared::whip_url(id)),
-            js_str(&shared::end_url(id)),
-            js_str(&key)
+            js(&shared::whip_url(id)),
+            js(&shared::end_url(id)),
+            js(&key)
         );
         listen_js(code, move |message| {
             let Studio::Live { id, .. } = studio() else { return };
@@ -236,7 +232,7 @@ const POLL_MS: u32 = 3000;
 
 /// 라이브 시청. 방송 상태를 주기적으로 확인해 끝나면 `on_end` 로 알리고, 영상이 끊기면 다시 연결한다.
 #[component]
-pub fn LivePlayer(id: i64, on_end: EventHandler<BroadcastResponse>) -> Element {
+pub fn LivePlayer(id: i64, on_end: EventHandler) -> Element {
     let mut playback = use_signal(|| Playback::Idle);
 
     use_drop(|| {
@@ -249,12 +245,12 @@ pub fn LivePlayer(id: i64, on_end: EventHandler<BroadcastResponse>) -> Element {
                 && latest.status != BroadcastStatus::Live
             {
                 let _ = call_js("window.live.stopPlay()").await;
-                on_end.call(latest);
+                on_end.call(());
                 return;
             }
             if matches!(playback(), Playback::Idle | Playback::Waiting(_)) {
                 playback.set(Playback::Connecting);
-                let code = format!("await window.live.play({}, {}, send)", js_str(PLAYER_VIDEO_ID), js_str(&shared::whep_url(id)));
+                let code = format!("await window.live.play({}, {}, send)", js(PLAYER_VIDEO_ID), js(&shared::whep_url(id)));
                 listen_js(code, move |message| match message.as_str() {
                     "connected" => playback.set(Playback::Playing),
                     "unstable" => playback.set(Playback::Waiting("연결이 불안정합니다...".into())),
