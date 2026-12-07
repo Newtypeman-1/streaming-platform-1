@@ -510,3 +510,9 @@
 - 작업: A1(1 OCPU·6GB)에서 잰 값으로 K3s 예약량을 `kube-reserved` CPU 100m·메모리 700Mi, `system-reserved` CPU 100m·메모리 300Mi 로 바꿈. 서버 컨테이너의 CPU 제한을 500m → 250m 으로 낮춤
 - 이유: 2코어를 가정한 예약량(CPU 300m)으로는 할당 가능 CPU 가 700m 이라 서버 외 요청량 400m 를 빼면 서버 Pod 이 3개까지만 들어가, 최대 4개가 넘쳤음(`verify.sh`: CPU -100m). 대기 중 노드 전체 CPU 는 약 30m 였고, 메모리는 k3s 서버 약 470MB + containerd 약 185MB 로 예전 예약량(400Mi)보다 컸음. CPU 가 1코어라 제한 500m 이면 Pod 2개로 이미 코어를 다 써서 4개로 늘려도 쓸 수 있는 CPU 가 늘지 않았음
 - 결과: A1 VM 의 할당 가능 CPU 800m, 최대 4개까지 할당 가능량 안에 들어감. `verify.sh` 11개 항목 통과
+
+### 007-19 fix: 공개 주소 라이브 확인에서 ffmpeg 가 인증서 확인에 실패하던 문제
+- [링크](https://github.com/Newtypeman-1/streaming-platform-1/commit/007-19)
+- 작업: `live-check.sh` 가 `CA_FILE` 이 있을 때만 ffmpeg 에 `SSL_CERT_FILE` 을 넘김
+- 이유: `CA_FILE` 이 없으면 `SSL_CERT_FILE` 을 빈 값으로 넘겨, OpenSSL 이 믿을 인증서가 하나도 없어 공개 주소의 Let's Encrypt 인증서도 확인에 실패했음(`certificate verify failed`)
+- 결과: `https://nadri.me` 에서 ffmpeg WHIP 송출 40초 유지·방송 live, 송출을 멈추면 자동 ended

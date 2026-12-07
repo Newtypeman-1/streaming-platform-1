@@ -27,8 +27,8 @@ id=$(jq -r .broadcast.id <<<"$started") key=$(jq -r .streamKey <<<"$started")
 echo "[$BASE] 라이브 방송 $id"
 
 # 서버는 시작 후 30초 안에 영상이 들어오지 않거나 끊긴 라이브를 끝낸다. 그보다 길게(40초) 송출한다.
-# ffmpeg 의 WHIP 요청은 인증서 확인 옵션을 받지 않아 OpenSSL 의 기본 인증서 파일(SSL_CERT_FILE)로 넘긴다
-SSL_CERT_FILE=${CA_FILE:-${SSL_CERT_FILE:-}} ffmpeg -loglevel error -re -f lavfi -i testsrc=size=320x240:rate=15 -f lavfi -i sine=frequency=440 \
+# ffmpeg 의 WHIP 요청은 인증서 확인 옵션을 받지 않아, CA_FILE 이 있을 때만 OpenSSL 의 기본 인증서 파일(SSL_CERT_FILE)로 넘긴다
+env ${CA_FILE:+SSL_CERT_FILE="$CA_FILE"} ffmpeg -loglevel error -re -f lavfi -i testsrc=size=320x240:rate=15 -f lavfi -i sine=frequency=440 \
   -c:v libx264 -profile:v baseline -pix_fmt yuv420p -bf 0 -g 15 -tune zerolatency \
   -c:a libopus -ar 48000 -ac 2 \
   -authorization "$key" -f whip "$BASE/api/broadcasts/$id/whip" 2>"$WORK/ffmpeg.log" &
